@@ -8,8 +8,8 @@ public class RecipeCreationDto
   [StringLength(50, MinimumLength = 4, ErrorMessage = "Recipe title must be between 4 and 50 characters")]
   public string Title { get; set; }
 
-  public string? Description;
+  public string? Description {get; set;}
 
   [Required(ErrorMessage = "Recipe must have instructions")]
-  public string Instructions;
+  public string Instructions {get; set;}
 }

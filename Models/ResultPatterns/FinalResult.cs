@@ -1,6 +1,6 @@
 namespace Cauldron.Models.ResultPatterns;
 
-public class RegistrationResult
+public class ReturnResult
 {
   public bool Succeeded => Errors.Count == 0;
 
@@ -12,7 +12,7 @@ public class RegistrationResult
   }
 }
 
-public class RegistrationResult<T> : RegistrationResult
+public class ReturnResult<T> : ReturnResult
 {
   public T? Data { get; set; }
 }
