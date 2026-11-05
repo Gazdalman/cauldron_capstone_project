@@ -1,0 +1,85 @@
+<div class="card mb-4 p-3 shadow-sm">
+  <h4 class="mb-3 text-secondary">3. Instructions</h4>
+
+  @for (int i = 0; i < instructionSteps.Count; i++)
+  {
+    var idx = i;
+    <div class="input-group mb-2">
+      <span class="input-group-text">Step @(idx + 1)</span>
+      <input type="text"
+             class="form-control"
+             value="@instructionSteps[idx]"
+             @oninput="e => UpdateStep(idx, e.Value?.ToString())"
+             placeholder="Describe this step..." />
+
+      @if (instructionSteps.Count > 1)
+      {
+        <button type="button" class="btn btn-outline-danger" @onclick="() => RemoveStep(idx)">✕</button>
+      }
+    </div>
+  }
+
+  @if (!string.IsNullOrEmpty(errorMessage))
+  {
+    <div class="text-danger small mb-2">@errorMessage</div>
+  }
+
+  <button type="button" class="btn btn-outline-secondary btn-sm mt-2" @onclick="AddStep">+ Add Step</button>
+
+  <div class="mt-3">
+    <button type="button" class="btn @(isConfirmed ? "btn-success" : "btn-outline-primary")" @onclick="Confirm">
+      @(isConfirmed ? "✓ Instructions Confirmed" : "Confirm Instructions List")
+    </button>
+  </div>
+</div>
+
+@code {
+  private List<string> instructionSteps = new() { string.Empty };
+  private bool isConfirmed = false;
+  private string errorMessage = string.Empty;
+
+  [Parameter] public EventCallback<List<string>> OnConfirmed { get; set; }
+  [Parameter] public EventCallback OnUnconfirmed { get; set; }
+
+  private void MarkAsChanged()
+  {
+    errorMessage = string.Empty;
+    if (isConfirmed)
+    {
+      isConfirmed = false;
+      OnUnconfirmed.InvokeAsync();
+    }
+  }
+
+  private void UpdateStep(int idx, string? val)
+  {
+    instructionSteps[idx] = val ?? string.Empty;
+    MarkAsChanged();
+  }
+
+  private void AddStep()
+  {
+    instructionSteps.Add(string.Empty);
+    MarkAsChanged();
+  }
+
+  private void RemoveStep(int idx)
+  {
+    instructionSteps.RemoveAt(idx);
+    MarkAsChanged();
+  }
+
+  private async Task Confirm()
+  {
+    // Check for any empty rows in between or unfulfilled steps
+    if (instructionSteps.Any(string.IsNullOrWhiteSpace))
+    {
+      errorMessage = "Please fill out all instruction steps or remove empty rows before confirming.";
+      return;
+    }
+
+    errorMessage = string.Empty;
+    isConfirmed = true;
+    await OnConfirmed.InvokeAsync(instructionSteps);
+  }
+}

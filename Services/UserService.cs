@@ -56,9 +56,9 @@ public class UserService
     /// <returns>
     /// The newly created User stored inside a RegistrationResult object.
     /// </returns>
-  public async Task<RegistrationResult> RegisterUserAsync(RegistrationDto dto)
+  public async Task<ReturnResult> RegisterUserAsync(RegistrationDto dto)
   {
-    var result = new RegistrationResult();
+    var result = new ReturnResult();
 
     if (await _context.Users.AnyAsync(u => u.NormalizedUserName == dto.UserName.ToUpper()))
     {

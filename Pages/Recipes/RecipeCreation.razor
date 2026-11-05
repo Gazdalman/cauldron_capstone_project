@@ -1,6 +1,75 @@
 @page "/recipes/new"
+@inject RecipeService RecipeService
 
-<div class="recipe-create-form">
+<div class="container my-4">
   <h2>Create a Recipe</h2>
-  
+  <EditForm Model="dto" OnValidSubmit="HandleSubmit">
+    <DataAnnotationsValidator />
+
+    <!-- SECTION 1: Basic Information -->
+    <div class="card mb-4 p-3 shadow-sm">
+      <h4 class="mb-3 text-secondary">1. Basic Information</h4>
+
+      <div class="mb-3">
+        <label class="form-label">Title</label>
+        <InputText @bind-value="dto.Title" class="form-control" placeholder="Enter Recipe Title" />
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label">Description</label>
+        <InputTextArea @bind-value="dto.Description" class="form-control" placeholder="Enter Recipe Description" />
+      </div>
+    </div>
+
+    <!-- SECTION 2: Ingredients Section Component -->
+    <IngredientSection OnConfirmed="HandleIngredientsConfirmed"
+                       OnUnconfirmed="HandleIngredientsUnconfirmed" />
+
+    <!-- SECTION 3: Instructions Section Component -->
+    <InstructionSection OnConfirmed="HandleInstructionsConfirmed"
+                        OnUnconfirmed="HandleInstructionsUnconfirmed" />
+
+    <!-- Final Submission -->
+    <div class="text-end">
+      <button type="submit" class="btn btn-primary btn-lg" disabled="@(!canSubmit)">Save Complete Recipe</button>
+    </div>
+  </EditForm>
 </div>
+
+@code {
+  private RecipeCreationDto dto = new();
+
+  private Dictionary<string, string> confirmedIngredients = new();
+  private List<string> confirmedInstructions = new();
+
+  private bool ingredientsConfirmed => confirmedIngredients.Any();
+  private bool instructionsConfirmed => confirmedInstructions.Any();
+  private bool canSubmit => ingredientsConfirmed && instructionsConfirmed;
+
+  private void HandleIngredientsConfirmed(Dictionary<string, string> ingredients)
+  {
+    confirmedIngredients = ingredients;
+  }
+
+  private void HandleIngredientsUnconfirmed()
+  {
+    confirmedIngredients.Clear();
+  }
+
+  private void HandleInstructionsConfirmed(List<string> instructions)
+  {
+    confirmedInstructions = instructions;
+  }
+
+  private void HandleInstructionsUnconfirmed()
+  {
+    confirmedInstructions.Clear();
+  }
+
+  private async Task HandleSubmit()
+  {
+    if (!canSubmit) return;
+
+    // Package data and submit to backend service
+  }
+}

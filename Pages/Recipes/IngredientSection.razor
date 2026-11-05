@@ -1,0 +1,158 @@
+<div class="card mb-4 p-3 shadow-sm">
+  <h4 class="mb-3 text-secondary">2. Ingredients</h4>
+
+  @for (int i = 0; i < ingredientRows.Count; i++)
+  {
+    var idx = i;
+    <div class="input-group mb-2">
+      <input type="text"
+             class="form-control"
+             style="max-width: 90px;"
+             value="@ingredientRows[idx].Amount"
+             @oninput="e => UpdateAmount(idx, e.Value?.ToString())"
+             placeholder="Amount" />
+
+      <select class="form-select"
+              style="max-width: 130px;"
+              value="@ingredientRows[idx].Measurement"
+              @onchange="e => UpdateMeasurement(idx, e.Value?.ToString())">
+        <option value="">Unit...</option>
+        @foreach (var unit in commonMeasurements)
+        {
+          <option value="@unit">@unit</option>
+        }
+      </select>
+
+      <input type="text"
+             class="form-control"
+             value="@ingredientRows[idx].Name"
+             @oninput="e => UpdateName(idx, e.Value?.ToString())"
+             placeholder="Ingredient name" />
+
+      @if (ingredientRows.Count > 1)
+      {
+        <button type="button" class="btn btn-outline-danger" @onclick="() => RemoveRow(idx)">✕</button>
+      }
+    </div>
+  }
+
+  @if (!string.IsNullOrEmpty(errorMessage))
+  {
+    <div class="text-danger small mb-2">@errorMessage</div>
+  }
+
+  <button type="button" class="btn btn-outline-secondary btn-sm mt-2" @onclick="AddRow">+ Add Another Ingredient</button>
+
+  <div class="mt-3">
+    <button type="button" class="btn @(isConfirmed ? "btn-success" : "btn-outline-primary")" @onclick="Confirm">
+      @(isConfirmed ? "✓ Ingredients Confirmed" : "Confirm Ingredients List")
+    </button>
+  </div>
+</div>
+
+@code {
+  private class IngredientRow
+  {
+    public string Amount { get; set; } = string.Empty;
+    public string Measurement { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+  }
+
+  private List<IngredientRow> ingredientRows = new() { new() };
+  private bool isConfirmed = false;
+  private string errorMessage = string.Empty;
+
+  private List<string> commonMeasurements = new()
+  {
+    "whole", "slices", "handfuls", "teaspoon", "tablespoon",
+    "cup", "pint", "quart", "gram", "ounce", "pound", "can"
+  };
+
+  [Parameter] public EventCallback<Dictionary<string, string>> OnConfirmed { get; set; }
+  [Parameter] public EventCallback OnUnconfirmed { get; set; }
+
+  private void MarkAsChanged()
+  {
+    errorMessage = string.Empty;
+    if (isConfirmed)
+    {
+      isConfirmed = false;
+      OnUnconfirmed.InvokeAsync();
+    }
+  }
+
+  private void UpdateAmount(int idx, string? val)
+  {
+    ingredientRows[idx].Amount = val ?? string.Empty;
+    MarkAsChanged();
+  }
+
+  private void UpdateMeasurement(int idx, string? val)
+  {
+    ingredientRows[idx].Measurement = val ?? string.Empty;
+    MarkAsChanged();
+  }
+
+  private void UpdateName(int idx, string? val)
+  {
+    ingredientRows[idx].Name = val ?? string.Empty;
+    MarkAsChanged();
+  }
+
+  private void AddRow()
+  {
+    // Only add a new row if the current last row isn't completely empty
+    var last = ingredientRows.LastOrDefault();
+    if (last == null || !string.IsNullOrWhiteSpace(last.Name) || !string.IsNullOrWhiteSpace(last.Amount))
+    {
+      ingredientRows.Add(new());
+      MarkAsChanged();
+    }
+  }
+
+  private void RemoveRow(int idx)
+  {
+    ingredientRows.RemoveAt(idx);
+    if (!ingredientRows.Any())
+    {
+      ingredientRows.Add(new());
+    }
+    MarkAsChanged();
+  }
+
+  private async Task Confirm()
+  {
+    // Clean up any trailing empty rows automatically before validating/confirming
+    ingredientRows.RemoveAll(r => string.IsNullOrWhiteSpace(r.Name) && string.IsNullOrWhiteSpace(r.Amount) && string.IsNullOrWhiteSpace(r.Measurement));
+    if (!ingredientRows.Any())
+    {
+      ingredientRows.Add(new());
+    }
+
+    foreach (var row in ingredientRows)
+    {
+      bool hasAnyField = !string.IsNullOrWhiteSpace(row.Amount) || !string.IsNullOrWhiteSpace(row.Measurement) || !string.IsNullOrWhiteSpace(row.Name);
+      bool hasAllFields = !string.IsNullOrWhiteSpace(row.Amount) && !string.IsNullOrWhiteSpace(row.Measurement) && !string.IsNullOrWhiteSpace(row.Name);
+
+      if (hasAnyField && !hasAllFields)
+      {
+        errorMessage = "Please fill out all fields (Amount, Unit, and Name) for every ingredient line.";
+        return;
+      }
+    }
+
+    var dict = ingredientRows
+      .Where(r => !string.IsNullOrWhiteSpace(r.Name))
+      .ToDictionary(r => r.Name, r => $"{r.Amount} {r.Measurement}".Trim());
+
+    if (!dict.Any())
+    {
+      errorMessage = "Please add at least one valid ingredient before confirming.";
+      return;
+    }
+
+    errorMessage = string.Empty;
+    isConfirmed = true;
+    await OnConfirmed.InvokeAsync(dict);
+  }
+}
