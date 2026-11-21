@@ -18,7 +18,7 @@ else
     <ul>
       @foreach (RecipeIngredient ri in Recipe.Ingredients)
       {
-        <li>@ri.Ingredient</li>
+        <li>@ri.Quantity @ri.Ingredient</li>
       }
     </ul>
 

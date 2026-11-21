@@ -23,23 +23,21 @@ namespace Cauldron.Data
         .HasForeignKey(r => r.UserId)
         .OnDelete(DeleteBehavior.Cascade);
 
+      modelBuilder.Entity<User>()
+        .HasOne(u => u.Pantry)
+        .WithOne(p => p.User)
+        .HasForeignKey<Pantry>(p => p.UserId)
+        .OnDelete(DeleteBehavior.Cascade);
+
       modelBuilder.Entity<RecipeIngredient>()
-        .HasKey(ri => new { ri.RecipeId});
-
-      modelBuilder.Entity<Recipe>()
-      .OwnsMany(r => r.Ingredients, builder =>
-      {
-      builder.ToJson();
-      });
-
-      modelBuilder.Entity<PantryIngredient>()
-        .HasKey(pi => new {pi.PantryId});
+        .HasOne(ri => ri.Recipe)
+        .WithMany(r => r.Ingredients)
+        .HasForeignKey(ri => ri.RecipeId);
 
       modelBuilder.Entity<PantryIngredient>()
         .HasOne(pi => pi.Pantry)
         .WithMany(p => p.PantryIngredients)
         .HasForeignKey(pi => pi.PantryId);
     }
-
   }
 }
