@@ -20,6 +20,7 @@
     </div>
 
     <button @onclick="HandleLogin">Log In</button>
+    <button @onclick="LoginDemo">Demo User</button>
 
     <p class="modal-switch">Don't have an account? <a @onclick="OnSwitch">Create one</a>.</p>
 </div>
@@ -36,6 +37,20 @@
   private async Task HandleLogin()
   {
     LogInResult loginResult = await UserService.LogInUserAsync(loginCredential, loginPassword);
+
+    if (loginResult != null)
+    {
+      UserSessionState.Login(loginResult.UserId, loginResult.UserName);
+      await OnSuccess.InvokeAsync();
+    } else
+    {
+      errorMessage = "Invalid credential or password";
+    }
+  }
+
+  private async Task LoginDemo()
+  {
+    LogInResult loginResult = await UserService.LogInUserAsync("demoUser2", "PasswordIsCool");
 
     if (loginResult != null)
     {
