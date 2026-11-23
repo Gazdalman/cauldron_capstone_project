@@ -62,7 +62,7 @@
       LogInResult user = await UserService.LogInUserAsync(dto.UserName, dto.Password);
       if (user != null)
       {
-        UserSessionState.Login(user.UserId, user.UserName);
+        await UserSessionState.LoginAsync(user.UserId, user.UserName);
       }
       await OnSuccess.InvokeAsync();
     }

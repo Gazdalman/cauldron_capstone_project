@@ -13,7 +13,7 @@
         {
           <span>Welcome, @UserSessionState.CurrentUserName!</span>
           <button type="button" disabled>View Profile</button>
-          <button @onclick="UserSessionState.Logout">Log Out</button>
+          <button @onclick="UserSessionState.LogoutAsync">Log Out</button>
         }
         else
         {

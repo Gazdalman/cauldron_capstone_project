@@ -1,27 +1,55 @@
 @using Cauldron.Pages
+@implements IDisposable
 @inject UserSessionState UserSessionState
 
-<Router AppAssembly="@typeof(App).Assembly">
-  <Found Context="routeData">
-    @if (RequiresLogin(routeData.PageType) && !UserSessionState.IsLoggedIn)
-    {
-      <RedirectToLogin />
-    }
-    else
-    {
-      <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
-      <FocusOnNavigate RouteData="@routeData" Selector="h1" />
-    }
-  </Found>
-  <NotFound>
-    <PageTitle>Not found</PageTitle>
-    <LayoutView Layout="@typeof(MainLayout)">
-      <p role="alert">Sorry, there's nothing at this address.</p>
-    </LayoutView>
-  </NotFound>
-</Router>
+@if (!UserSessionState.IsInitialized)
+{
+  <p>Loading...</p>
+}
+else
+{
+  <Router AppAssembly="@typeof(App).Assembly">
+    <Found Context="routeData">
+      @if (RequiresLogin(routeData.PageType) && !UserSessionState.IsLoggedIn)
+      {
+        <RedirectToLogin />
+      }
+      else
+      {
+        <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+      }
+    </Found>
+    <NotFound>
+      <PageTitle>Not found</PageTitle>
+      <LayoutView Layout="@typeof(MainLayout)">
+        <p role="alert">Sorry, there's nothing at this address.</p>
+      </LayoutView>
+    </NotFound>
+  </Router>
+}
 
 @code {
+  protected override void OnInitialized()
+  {
+    UserSessionState.OnChange += HandleSessionChanged;
+  }
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender)
+    {
+      await UserSessionState.InitializeAsync();
+    }
+  }
+
+  private void HandleSessionChanged() => _ = InvokeAsync(StateHasChanged);
+
+  public void Dispose()
+  {
+    UserSessionState.OnChange -= HandleSessionChanged;
+  }
+
   private static bool RequiresLogin(Type pageType) =>
     Attribute.IsDefined(pageType, typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), inherit: true)
     || pageType == typeof(Cauldron.Pages.Pantry)
