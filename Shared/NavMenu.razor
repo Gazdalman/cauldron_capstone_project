@@ -1,25 +1,39 @@
 ﻿@using Cauldron.Shared.Modals
+@implements IDisposable
 @inject UserSessionState UserSessionState
+@inject NavigationManager NavigationManager
 <nav>
   <h3><a href="/">Cauldron</a></h3>
-  <div class="profile-menu">
+  <div class="profile-menu" @onclick:stopPropagation="true">
     <i @onclick="() => Visible = !Visible" class="fa-solid fa-bars"></i>
     @if (Visible)
     {
-      @if (UserSessionState.IsLoggedIn)
-      {
-        <span>Welcome, @UserSessionState.CurrentUserName!</span>
-        <button @onclick="UserSessionState.Logout">Log Out</button>
-      }
-      else
-      {
-        <button @onclick="OpenLogin">Log In</button>
-      }
+      <div class="profile-menu-actions">
+        @if (UserSessionState.IsLoggedIn)
+        {
+          <span>Welcome, @UserSessionState.CurrentUserName!</span>
+          <button type="button" disabled>View Profile</button>
+          <button @onclick="UserSessionState.Logout">Log Out</button>
+        }
+        else
+        {
+          <button @onclick="OpenLogin">Log In</button>
+        }
+      </div>
     }
   </div>
 
   <div>
-    <a href="/recipes">Recipes</a>
+    <NavLink href="/recipes" Match="NavLinkMatch.Prefix">Recipes</NavLink>
+    @if (UserSessionState.IsLoggedIn)
+    {
+      <NavLink href="/pantry" Match="NavLinkMatch.Prefix">Pantry</NavLink>
+    }
+    else
+    {
+      <a href="/pantry" @onclick="OpenLogin" @onclick:preventDefault="true">Pantry</a>
+    }
+    <a role="link" aria-disabled="true">Saved</a>
   </div>
 </nav>
 
@@ -40,14 +54,68 @@
   private bool Visible = false;
   private ModalView currView = ModalView.Login;
 
+  protected override void OnInitialized()
+  {
+    UserSessionState.OnChange += HandleSessionChanged;
+    NavigationManager.LocationChanged += HandleLocationChanged;
+    TryOpenRequestedLoginPrompt();
+  }
+
+  protected override void OnAfterRender(bool firstRender)
+  {
+    if (firstRender && HasLoginPromptQuery())
+    {
+      NavigationManager.NavigateTo("/", replace: true);
+    }
+  }
+
   private void OpenLogin()
   {
     currView = ModalView.Login;
-    IsModalOpen = !IsModalOpen;
+    IsModalOpen = true;
+    Visible = false;
   }
 
   private void CloseModal()
   {
     IsModalOpen = false;
+  }
+
+  public void CloseProfileMenu()
+  {
+    if (Visible)
+    {
+      Visible = false;
+      StateHasChanged();
+    }
+  }
+
+  private void HandleSessionChanged()
+  {
+    TryOpenRequestedLoginPrompt();
+    _ = InvokeAsync(StateHasChanged);
+  }
+
+  private void HandleLocationChanged(object? sender, LocationChangedEventArgs args)
+  {
+    TryOpenRequestedLoginPrompt();
+    _ = InvokeAsync(StateHasChanged);
+  }
+
+  private void TryOpenRequestedLoginPrompt()
+  {
+    if (HasLoginPromptQuery())
+    {
+      OpenLogin();
+    }
+  }
+
+  private bool HasLoginPromptQuery() =>
+    new Uri(NavigationManager.Uri).Query == "?login=required";
+
+  public void Dispose()
+  {
+    UserSessionState.OnChange -= HandleSessionChanged;
+    NavigationManager.LocationChanged -= HandleLocationChanged;
   }
 }

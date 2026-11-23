@@ -1,12 +1,29 @@
-﻿<Router AppAssembly="@typeof(App).Assembly">
-    <Found Context="routeData">
-        <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
-        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
-    </Found>
-    <NotFound>
-        <PageTitle>Not found</PageTitle>
-        <LayoutView Layout="@typeof(MainLayout)">
-            <p role="alert">Sorry, there's nothing at this address.</p>
-        </LayoutView>
-    </NotFound>
+@using Cauldron.Pages
+@inject UserSessionState UserSessionState
+
+<Router AppAssembly="@typeof(App).Assembly">
+  <Found Context="routeData">
+    @if (RequiresLogin(routeData.PageType) && !UserSessionState.IsLoggedIn)
+    {
+      <RedirectToLogin />
+    }
+    else
+    {
+      <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+      <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+    }
+  </Found>
+  <NotFound>
+    <PageTitle>Not found</PageTitle>
+    <LayoutView Layout="@typeof(MainLayout)">
+      <p role="alert">Sorry, there's nothing at this address.</p>
+    </LayoutView>
+  </NotFound>
 </Router>
+
+@code {
+  private static bool RequiresLogin(Type pageType) =>
+    Attribute.IsDefined(pageType, typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), inherit: true)
+    || pageType == typeof(Cauldron.Pages.Pantry)
+    || pageType == typeof(Cauldron.Pages.Recipes.RecipeCreation);
+}
