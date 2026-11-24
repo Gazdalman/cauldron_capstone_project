@@ -24,6 +24,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddScoped<UserService>();
 builder.Services.AddScoped<UserSessionState>();
 builder.Services.AddScoped<RecipeService>();
+builder.Services.AddScoped<PantryService>();
 
 builder.Services.AddDefaultIdentity<User>(options =>
 {

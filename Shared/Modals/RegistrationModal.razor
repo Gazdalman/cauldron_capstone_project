@@ -1,5 +1,6 @@
 
 @inject UserService UserService
+@inject PantryService PantryService
 @inject UserSessionState UserSessionState
 
 <div class="registration-form">
@@ -62,6 +63,7 @@
       LogInResult user = await UserService.LogInUserAsync(dto.UserName, dto.Password);
       if (user != null)
       {
+        await PantryService.CreatePantry(user.UserId);
         await UserSessionState.LoginAsync(user.UserId, user.UserName);
       }
       await OnSuccess.InvokeAsync();
