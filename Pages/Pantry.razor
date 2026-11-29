@@ -1,6 +1,137 @@
 @page "/pantry"
 @using Microsoft.AspNetCore.Authorization
+@using Cauldron.Shared.Modals
+@inject PantryService PantryService
+@inject UserSessionState SessionState
 @attribute [Authorize]
-<div>
+<PageTitle>Pantry - Cauldron</PageTitle>
 
+<div class="pantry-page">
+  <div class="pantry-header">
+    <h2>My Pantry</h2>
+    <p class="pantry-subtitle">Track ingredients you have on hand.</p>
+  </div>
+
+  @if (!isLoaded)
+  {
+    <p class="pantry-status">Loading pantry...</p>
+  }
+  else if (userId is null)
+  {
+    <p class="pantry-status">Please log in to view and manage your pantry.</p>
+  }
+  else
+  {
+    <button type="button"
+            class="btn-cauldron-primary"
+            @onclick="OpenIngredientModal">
+      Add Ingredient
+    </button>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+      <div class="pantry-error">@errorMessage</div>
+    }
+
+    @if (items.Count == 0)
+    {
+      <p class="pantry-empty">Your pantry is empty. Add your first ingredient above.</p>
+    }
+    else
+    {
+      <ul class="pantry-list">
+        @foreach (var item in items)
+        {
+          <li @key="item.Id" class="pantry-item">
+            <span class="pantry-item-qty">@item.Quantity</span>
+            <span class="pantry-item-name">@item.Ingredient</span>
+            <button type="button"
+                    class="pantry-delete-button"
+                    aria-label="Delete @item.Ingredient"
+                    disabled="@deletingItemIds.Contains(item.Id)"
+                    @onclick="() => DeleteItemAsync(item.Id)">
+              @(deletingItemIds.Contains(item.Id) ? "Deleting..." : "Delete")
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  }
 </div>
+
+<Modal IsOpen="isIngredientModalOpen" OnClose="CloseIngredientModal">
+  <IngredientModal OnSuccess="HandleIngredientAdded" OnCancel="CloseIngredientModal" />
+</Modal>
+
+@code {
+  private List<PantryIngredient> items = new();
+  private int? userId;
+  private string? errorMessage;
+  private bool isLoaded;
+  private bool isIngredientModalOpen;
+  private readonly HashSet<int> deletingItemIds = new();
+
+  protected override async Task OnInitializedAsync()
+  {
+    userId = SessionState.CurrentUserId;
+
+    if (userId.HasValue)
+    {
+      var pantry = await PantryService.GetUserPantryAsync(userId.Value);
+      items = pantry is null
+        ? new List<PantryIngredient>()
+        : pantry.PantryIngredients.ToList();
+    }
+
+    isLoaded = true;
+  }
+
+  private void OpenIngredientModal()
+  {
+    errorMessage = null;
+    isIngredientModalOpen = true;
+  }
+
+  private void CloseIngredientModal()
+  {
+    isIngredientModalOpen = false;
+  }
+
+  private void HandleIngredientAdded(List<PantryIngredient> added)
+  {
+    items.AddRange(added);
+    isIngredientModalOpen = false;
+  }
+
+  private async Task DeleteItemAsync(int itemId)
+  {
+    if (userId is null)
+    {
+      errorMessage = "You must be logged in to delete ingredients.";
+      return;
+    }
+
+    if (!deletingItemIds.Add(itemId))
+    {
+      return;
+    }
+
+    errorMessage = null;
+    try
+    {
+      var removed = await PantryService.RemoveIngredientAsync(userId.Value, itemId);
+      if (removed)
+      {
+        items.RemoveAll(item => item.Id == itemId);
+      }
+      else
+      {
+        errorMessage = "Could not find that ingredient in your pantry.";
+      }
+    }
+    finally
+    {
+      deletingItemIds.Remove(itemId);
+    }
+  }
+}

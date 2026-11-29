@@ -1,0 +1,141 @@
+@using Cauldron.Models
+@using Cauldron.Models.DTOs
+@using Cauldron.Services
+@inject PantryService PantryService
+@inject UserSessionState UserSessionState
+
+<div class="add-pantry-form">
+  <h3>Add Ingredient</h3>
+
+  @if (!string.IsNullOrEmpty(errorMessage))
+  {
+    <div class="error-banner">@errorMessage</div>
+  }
+
+  <div class="ingredient-fields">
+    <div class="ingredient-field">
+      <label for="pantry-amount">Quantity</label>
+      <div class="quantity-row">
+        <input id="pantry-amount"
+               class="ingredient-input"
+               type="text"
+               placeholder="Amount"
+               @bind="amount"
+               disabled="@isSaving" />
+        <select id="pantry-unit"
+                class="ingredient-unit"
+                @bind="unit"
+                disabled="@isSaving">
+          <option value="">Unit...</option>
+          <option value="g">g</option>
+          <option value="kg">kg</option>
+          <option value="oz">oz</option>
+          <option value="fl oz">fl oz</option>
+          <option value="lb">lb</option>
+          <option value="ml">ml</option>
+          <option value="l">l</option>
+          <option value="tsp">tsp</option>
+          <option value="tbsp">tbsp</option>
+          <option value="cup">cup</option>
+          <option value="whole">whole</option>
+          <option value="clove">clove</option>
+          <option value="slice">slice</option>
+          <option value="can">can</option>
+          <option value="pinch">pinch</option>
+          <option value="head">head</option>
+          <option value="leaf">leaf</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="ingredient-field">
+      <label for="pantry-ingredient">Ingredient</label>
+      <input id="pantry-ingredient"
+             class="ingredient-input"
+             type="text"
+             placeholder="Ingredient Name"
+             @bind="ingredient"
+             disabled="@isSaving" />
+    </div>
+  </div>
+
+  <div class="modal-actions">
+    <button type="button" @onclick="HandleSave" disabled="@isSaving">
+      @(isSaving ? "Saving..." : "Add Ingredient")
+    </button>
+    <button type="button" @onclick="HandleCancel" disabled="@isSaving">
+      Cancel
+    </button>
+  </div>
+</div>
+
+@code {
+  [Parameter] public EventCallback<List<PantryIngredient>> OnSuccess { get; set; }
+  [Parameter] public EventCallback OnCancel { get; set; }
+
+  private string amount = "";
+  private string unit = "";
+  private string ingredient = "";
+  private string errorMessage = "";
+  private bool isSaving = false;
+
+  private async Task HandleSave()
+  {
+    if (isSaving)
+    {
+      return;
+    }
+
+    errorMessage = "";
+
+    if (!UserSessionState.CurrentUserId.HasValue)
+    {
+      errorMessage = "You must be logged in to add ingredients.";
+      return;
+    }
+
+    if (string.IsNullOrWhiteSpace(amount) || string.IsNullOrWhiteSpace(ingredient))
+    {
+      errorMessage = "Please enter both a quantity and an ingredient.";
+      return;
+    }
+
+    var quantity = string.IsNullOrWhiteSpace(unit)
+      ? amount.Trim()
+      : $"{amount.Trim()} {unit.Trim()}";
+
+    isSaving = true;
+    try
+    {
+      var added = await PantryService.AddIngredientsAsync(
+        UserSessionState.CurrentUserId.Value,
+        new List<IngredientDto>
+        {
+          new()
+          {
+            Ingredient = ingredient.Trim(),
+            Quantity = quantity
+          }
+        });
+
+      if (added != null)
+      {
+        await OnSuccess.InvokeAsync(added);
+      }
+      else
+      {
+        errorMessage = "Could not find a pantry for your account.";
+      }
+    }
+    finally
+    {
+      isSaving = false;
+    }
+  }
+
+  private async Task HandleCancel()
+  {
+    errorMessage = "";
+    await OnCancel.InvokeAsync();
+  }
+}

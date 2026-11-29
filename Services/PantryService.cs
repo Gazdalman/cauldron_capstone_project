@@ -47,26 +47,26 @@ public class PantryService
       .FirstOrDefaultAsync(p => p.UserId == userId);
   }
 
-  public async Task<PantryIngredient> AddIngredientAsync(int pantryId, IngredientDto dto)
+  public async Task<List<PantryIngredient>?> AddIngredientsAsync(int userId, IReadOnlyCollection<IngredientDto> dtos)
   {
-    var pantry = await _context.Pantries.FirstOrDefaultAsync(p => p.Id == pantryId);
+    var pantry = await _context.Pantries.FirstOrDefaultAsync(p => p.UserId == userId);
 
-    // Should never be null but you never know.
     if (pantry is null)
     {
       return null;
     }
 
-    var ingredient = new PantryIngredient
-    {
-      Ingredient = dto.Ingredient,
-      Quantity = dto.Quantity,
-      PantryId = pantryId
-    };
+    var ingredients = dtos.Select(dto => new PantryIngredient
+      {
+        Ingredient = dto.Ingredient.Trim(),
+        Quantity = dto.Quantity.Trim(),
+        PantryId = pantry.Id
+      })
+      .ToList();
 
-    _context.PantryIngredients.Add(ingredient);
+    _context.PantryIngredients.AddRange(ingredients);
     await _context.SaveChangesAsync();
-    return ingredient;
+    return ingredients;
   }
 
   public async Task<bool> RemoveIngredientAsync(int userId, int pantryIngredientId)
