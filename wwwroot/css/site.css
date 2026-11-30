@@ -136,9 +136,15 @@ main {
     min-width: 0;
     display: flex;
     flex-direction: column;
-    background:
+    background-color: #f7f4ec;
+    background-image:
         radial-gradient(circle at 85% 10%, rgba(47, 93, 58, 0.08), transparent 24rem),
-        #f7f4ec;
+        linear-gradient(rgba(247, 244, 236, 0.68), rgba(247, 244, 236, 0.68)),
+        url("/images/vines.gif");
+    background-position: center top, center, center;
+    background-size: auto, auto, cover;
+    background-repeat: no-repeat;
+    background-attachment: scroll, scroll, fixed;
 }
 
 .site-footer {

@@ -1,7 +1,77 @@
+.pantry-page {
+  max-width: 760px;
+  margin: 2rem auto;
+  padding: 2rem;
+  color: #231912;
+  background-color: #fdfbf7;
+  border: 1px solid #d6cbb9;
+  border-radius: 12px;
+  box-shadow: 0 6px 18px rgba(35, 25, 18, 0.08);
+}
+
+.pantry-header {
+  margin-bottom: 1.5rem;
+}
+
+.pantry-header h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: #231912;
+}
+
+.pantry-subtitle {
+  margin: 0;
+  color: #675843;
+}
+
+.btn-cauldron-primary {
+  min-height: 42px;
+  padding: 0.55rem 1.1rem;
+  color: #fdfbf7;
+  background-color: #2f5d3a;
+  border: 1px solid #23492d;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn-cauldron-primary:hover {
+  background-color: #23492d;
+}
+
+.btn-cauldron-primary:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(47, 93, 58, 0.25);
+}
+
+.pantry-status,
+.pantry-empty {
+  margin: 1rem 0 0;
+  padding: 0.9rem 1rem;
+  color: #675843;
+  background-color: #f4f1ea;
+  border: 1px solid #e4dccf;
+  border-radius: 8px;
+}
+
+.pantry-error {
+  margin-top: 1rem;
+  padding: 0.7rem 0.85rem;
+  color: #8d2f27;
+  background-color: #fdf2f1;
+  border: 1px solid #e3a7a2;
+  border-radius: 8px;
+}
+
 .pantry-list {
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
+  margin: 1.25rem 0 0;
   padding: 0;
   list-style: none;
 }
@@ -19,16 +89,22 @@
 .pantry-item-name {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .pantry-delete-button {
   flex: 0 0 auto;
-  padding: 0.35rem 0.65rem;
+  min-height: 36px;
+  padding: 0.35rem 0.75rem;
   color: #b43229;
   background-color: #ffffff;
   border: 1px solid #e3a7a2;
   border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
   cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .pantry-delete-button:hover:not(:disabled) {
@@ -36,7 +112,31 @@
   border-color: #d4837d;
 }
 
+.pantry-delete-button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(180, 50, 41, 0.18);
+}
+
 .pantry-delete-button:disabled {
   cursor: wait;
   opacity: 0.6;
+}
+
+@media (max-width: 600px) {
+  .pantry-page {
+    margin: 1rem auto;
+    padding: 1.25rem;
+  }
+
+  .pantry-item {
+    flex-wrap: wrap;
+  }
+
+  .pantry-item-name {
+    flex-basis: calc(100% - 1rem);
+  }
+
+  .pantry-delete-button {
+    margin-left: auto;
+  }
 }

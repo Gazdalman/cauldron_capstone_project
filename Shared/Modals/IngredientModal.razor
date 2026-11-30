@@ -60,10 +60,16 @@
   </div>
 
   <div class="modal-actions">
-    <button type="button" @onclick="HandleSave" disabled="@isSaving">
+    <button type="button"
+            class="modal-save-button"
+            @onclick="HandleSave"
+            disabled="@isSaving">
       @(isSaving ? "Saving..." : "Add Ingredient")
     </button>
-    <button type="button" @onclick="HandleCancel" disabled="@isSaving">
+    <button type="button"
+            class="modal-cancel-button"
+            @onclick="HandleCancel"
+            disabled="@isSaving">
       Cancel
     </button>
   </div>
