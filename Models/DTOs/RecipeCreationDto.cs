@@ -12,4 +12,6 @@ public class RecipeCreationDto
 
   [Required(ErrorMessage = "Recipe must have instructions")]
   public string Instructions {get; set;}
+
+  public string ImageUrl { get; set; } = string.Empty;
 }

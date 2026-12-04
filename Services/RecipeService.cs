@@ -20,6 +20,7 @@ public class RecipeService
   public async Task<List<Recipe>> GetAllRecipesAsync()
   {
     var recipes = await _context.Recipes
+      .Include(r => r.User)
       .Include(ri => ri.Ingredients).ToListAsync();
     return recipes;
   }
@@ -43,6 +44,7 @@ public class RecipeService
       Title = dto.Title,
       Description = dto.Description ?? string.Empty,
       Instructions = dto.Instructions,
+      ImageUrl = dto.ImageUrl,
       UserId = userId
     };
 

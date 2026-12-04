@@ -1,7 +1,10 @@
 @page "/recipes/new"
 @using Microsoft.AspNetCore.Authorization
+@using Amazon.Runtime
 @attribute [Authorize]
 @inject RecipeService RecipeService
+@inject S3Service S3Service
+@inject ILogger<RecipeCreation> Logger
 @inject NavigationManager NavigationManager
 
 <div class="recipe-creation-page">
@@ -34,6 +37,37 @@
       <div class="validation-message">@sectionValidationError</div>
     }
 
+    <section class="form-section" aria-labelledby="recipe-image-heading">
+      <h3 id="recipe-image-heading" class="section-heading">Recipe Image</h3>
+      <div class="form-field image-upload-field">
+        <label for="recipe-image" class="form-label">Choose an image</label>
+        <InputFile id="recipe-image"
+                   class="form-control image-upload-input"
+                   accept=".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp"
+                   OnChange="HandleImageSelected"
+                   disabled="@isUploading" />
+        <p class="image-upload-help">JPEG, PNG, GIF, or WebP. Maximum size: 5 MB.</p>
+
+        @if (isUploading)
+        {
+          <p class="image-upload-status" role="status">Uploading image...</p>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(imageUploadError))
+        {
+          <p class="image-upload-error" role="alert">@imageUploadError</p>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(imagePreviewUrl))
+        {
+          <div class="image-preview">
+            <img src="@imagePreviewUrl" alt="Preview of the recipe image" />
+            <p>@(string.IsNullOrWhiteSpace(dto.ImageUrl) ? "Preview (not uploaded yet)." : "Image uploaded successfully.")</p>
+          </div>
+        }
+      </div>
+    </section>
+
     <section class="form-section" aria-labelledby="ingredients-heading">
       <h3 id="ingredients-heading" class="section-heading">Ingredients</h3>
       <IngredientSection @ref="ingredientSection" />
@@ -48,21 +82,100 @@
       <button type="button"
         id="check-ingredients-btn"
         class="btn-secondary"
+        disabled="@isUploading"
         @onclick="HandleValidSubmit">
-        Hello
+        @(isUploading ? "Uploading image..." : "Create Recipe")
       </button>
     </div>
   </EditForm>
 </div>
 
 @code {
+  private const long MaxImageSize = 5 * 1024 * 1024;
+
+  private static readonly Dictionary<string, string> AllowedImageTypes = new(StringComparer.OrdinalIgnoreCase)
+  {
+    [".jpg"] = "image/jpeg",
+    [".jpeg"] = "image/jpeg",
+    [".png"] = "image/png",
+    [".gif"] = "image/gif",
+    [".webp"] = "image/webp"
+  };
+
   private string? sectionValidationError;
+  private string? imageUploadError;
+  private string? imagePreviewUrl;
+  private bool isUploading;
   private RecipeCreationDto dto = new();
   private IngredientSection? ingredientSection;
   private InstructionSection? instructionSection;
 
+  private async Task HandleImageSelected(InputFileChangeEventArgs e)
+  {
+    var file = e.File;
+    var extension = Path.GetExtension(file.Name);
+
+    dto.ImageUrl = string.Empty;
+    imagePreviewUrl = null;
+    imageUploadError = null;
+
+    if (file.Size == 0)
+    {
+      imageUploadError = "The selected file is empty.";
+      return;
+    }
+
+    if (file.Size > MaxImageSize)
+    {
+      imageUploadError = "The selected image must be 5 MB or smaller.";
+      return;
+    }
+
+    if (!AllowedImageTypes.TryGetValue(extension, out var expectedContentType)
+        || !string.Equals(file.ContentType, expectedContentType, StringComparison.OrdinalIgnoreCase))
+    {
+      imageUploadError = "Choose a JPG, PNG, GIF, or WebP image.";
+      return;
+    }
+
+    isUploading = true;
+    try
+    {
+      await using var fileStream = file.OpenReadStream(MaxImageSize);
+      await using var imageBuffer = new MemoryStream();
+      await fileStream.CopyToAsync(imageBuffer);
+
+      var imageBytes = imageBuffer.ToArray();
+      imagePreviewUrl = $"data:{file.ContentType};base64,{Convert.ToBase64String(imageBytes)}";
+      await InvokeAsync(StateHasChanged);
+
+      await using var uploadStream = new MemoryStream(imageBytes, writable: false);
+      dto.ImageUrl = await S3Service.UploadFileAsync(uploadStream, Path.GetFileName(file.Name), file.ContentType);
+      imagePreviewUrl = dto.ImageUrl;
+    }
+    catch (IOException ex)
+    {
+      Logger.LogWarning(ex, "Unable to read the selected recipe image.");
+      imageUploadError = "Could not read the selected image. Please choose it again.";
+    }
+    catch (AmazonServiceException ex)
+    {
+      Logger.LogError(ex, "Unable to upload the recipe image to S3.");
+      imageUploadError = "The image could not be uploaded. Please try again.";
+    }
+    finally
+    {
+      isUploading = false;
+    }
+  }
+
   private async Task HandleValidSubmit()
   {
+    if (isUploading)
+    {
+      return;
+    }
+
     var isInvalid = ingredientSection?.HasIncompleteRows() ?? false;
     var hasSteps = instructionSection?.HasSteps() ?? false;
 

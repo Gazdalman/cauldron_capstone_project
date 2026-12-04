@@ -32,15 +32,19 @@ html, body {
 }
 
 .sidebar nav {
-    display: flex;
-    flex-direction: row;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+        "brand links menu"
+        "search search search";
     align-items: center;
-    gap: 1.25rem;
+    gap: 0.5rem 1.25rem;
 }
 
 .sidebar nav h3 {
+    grid-area: brand;
     margin: 0;
-    font-size: 1.35rem;
+    font-size: 1.55rem;
 }
 
 .sidebar nav h3 a,
@@ -62,8 +66,38 @@ html, body {
     gap: 0.75rem;
 }
 
-.sidebar nav > div:last-child {
-    order: 2;
+.sidebar nav .nav-links {
+    grid-area: links;
+    flex-wrap: nowrap;
+}
+
+.sidebar nav .nav-links a {
+    font-size: 1.1rem;
+}
+
+.nav-search {
+    display: flex;
+    grid-area: search;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: 720px;
+    justify-self: center;
+    width: 100%;
+}
+
+.nav-search input {
+    min-width: 0;
+    flex: 1;
+    padding: 0.4rem 0.65rem;
+    color: #231912;
+    background: #fdfbf7;
+    border: 1px solid #b5cfb9;
+    border-radius: 8px;
+    font: inherit;
+}
+
+.sidebar nav .nav-search button {
+    flex-shrink: 0;
 }
 
 .profile-menu {
@@ -71,8 +105,8 @@ html, body {
     display: flex;
     align-items: center;
     flex-direction: row;
-    order: 3;
-    margin-left: auto;
+    grid-area: menu;
+    justify-self: end;
     gap: 0.65rem;
     position: relative;
 }
@@ -193,6 +227,10 @@ a, .btn-link {
 
 .content {
     padding-top: 1.1rem;
+}
+
+.content:has(.recipes-page) {
+    max-width: 1440px;
 }
 
 .valid.modified:not([type=checkbox]) {
@@ -330,32 +368,128 @@ a {
     padding: 2rem;
 }
 
+.recipe-filter-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 1rem 0;
+}
+
+.pantry-match-toggle {
+    min-height: 42px;
+    padding: 0.55rem 1.1rem;
+    border: 1px solid #b5cfb9;
+    border-radius: 8px;
+    background: #e7f0e9;
+    color: #23492d;
+    font-family: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.pantry-match-toggle:hover:not(:disabled) {
+    background: #d6e6d9;
+    border-color: #96ba9c;
+}
+
+.pantry-match-toggle:disabled {
+    cursor: wait;
+    opacity: 0.75;
+}
+
+.pantry-match-hint,
+.recipe-card-match-count {
+    color: #675843;
+    font-size: 0.9rem;
+}
+
 .recipe-list {
     display: grid;
-    gap: 0.75rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem;
     margin-top: 1.25rem;
 }
 
 .recipe-card {
-    padding: 1rem 1.1rem;
+    overflow: hidden;
     background: #f4f1ea;
     border: 1px solid #e4dccf;
     border-radius: 8px;
 }
 
-.recipe-card a {
+.recipe-card-link {
+    display: flex;
+    height: 100%;
+    flex-direction: column;
     color: #23492d;
-    font-size: 1.05rem;
     font-weight: 700;
     text-decoration: none;
 }
 
-.recipe-card a:hover {
+.recipe-card-image {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+}
+
+.recipe-card-title {
+    padding: 1.1rem 1.2rem 0.4rem;
+    font-size: 1.15rem;
+}
+
+.recipe-card-author {
+    padding: 0 1.2rem 1.1rem;
+    color: #675843;
+    font-size: 0.9rem;
+    font-weight: 400;
+}
+
+.recipe-card-match-count {
+    padding: 0 1.2rem 1.1rem;
+}
+
+.recipe-card-link:hover .recipe-card-title {
     text-decoration: underline;
 }
 
 .recipe-detail-meta {
     color: #675843;
+}
+
+.recipe-detail-page .recipe-ingredient-match {
+    padding: 0.35rem 0.6rem;
+    border-left: 4px solid #4f8257;
+    border-radius: 4px;
+    background: #e7f0e9;
+}
+
+.recipe-detail-page .recipe-ingredient-insufficient {
+    padding: 0.35rem 0.6rem;
+    border-left: 4px solid #c78c2b;
+    border-radius: 4px;
+    background: #fff0cf;
+}
+
+.recipe-ingredient-match-badge {
+    margin-left: 0.5rem;
+    color: #2f5d3a;
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.recipe-ingredient-match-badge-insufficient {
+    color: #76500f;
+}
+
+.recipe-detail-image {
+    display: block;
+    width: 100%;
+    max-height: 420px;
+    margin: 0 0 1.25rem;
+    border: 1px solid #d6cbb9;
+    border-radius: 10px;
+    object-fit: cover;
 }
 
 .recipe-detail-meta a {
@@ -509,32 +643,31 @@ a {
     .sidebar nav {
         display: grid;
         grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas:
+            "brand . menu"
+            "links links links"
+            "search search search";
         align-items: center;
     }
 
     .sidebar nav h3 {
-        grid-column: 1;
-        grid-row: 1;
         margin: 0;
     }
 
-    .sidebar nav > div:last-child {
-        grid-column: 1 / -1;
-        grid-row: 2;
+    .sidebar nav .nav-links {
         justify-self: stretch;
-        order: 0;
         flex-direction: row;
         flex-wrap: wrap;
         justify-content: space-evenly;
         gap: 0.4rem;
     }
 
+    .sidebar nav .nav-search {
+        max-width: none;
+    }
+
     .profile-menu {
-        grid-column: 3;
-        grid-row: 1;
         justify-self: end;
-        order: 0;
-        margin-left: 0;
         align-items: flex-end;
         flex-direction: column;
     }
@@ -544,7 +677,7 @@ a {
         align-items: stretch;
     }
 
-    .sidebar nav > div:last-child {
+    .sidebar nav .nav-links {
         flex-direction: row;
         align-items: center;
     }
@@ -576,6 +709,10 @@ a {
     .counter-page {
         padding: 1.25rem;
     }
+
+    .recipe-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 @media (min-width: 761px) {
@@ -589,14 +726,13 @@ a {
         font-size: 1.05rem;
     }
 
-    .sidebar nav > div:last-child {
-        flex: 1;
+    .sidebar nav .nav-links {
         justify-content: space-evenly;
         gap: 2rem;
     }
 
     .sidebar nav h3 {
-        font-size: 1.3rem;
+        font-size: 1.55rem;
     }
 
     .profile-menu {
@@ -616,5 +752,17 @@ a {
     .sidebar nav button {
         padding: 0.3rem 0.7rem;
         font-size: 0.95rem;
+    }
+}
+
+@media (max-width: 520px) {
+    .recipe-list {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (min-width: 761px) and (max-width: 1100px) {
+    .recipe-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }

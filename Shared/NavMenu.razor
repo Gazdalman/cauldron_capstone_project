@@ -23,7 +23,7 @@
     }
   </div>
 
-  <div>
+  <div class="nav-links">
     <NavLink href="/recipes" Match="NavLinkMatch.Prefix">Recipes</NavLink>
     @if (UserSessionState.IsLoggedIn)
     {
@@ -35,6 +35,14 @@
     }
     <a role="link" aria-disabled="true">Saved</a>
   </div>
+  <form class="nav-search" @onsubmit="SubmitRecipeSearch" @onsubmit:preventDefault="true">
+    <input type="search"
+           aria-label="Search recipes"
+           placeholder="Search recipes..."
+           @bind="SearchTerm"
+           @bind:event="oninput" />
+    <button type="submit">Search</button>
+  </form>
 </nav>
 
 <Modal IsOpen="IsModalOpen" OnClose="CloseModal">
@@ -53,6 +61,7 @@
   private bool IsModalOpen = false;
   private bool Visible = false;
   private ModalView currView = ModalView.Login;
+  private string SearchTerm = string.Empty;
 
   protected override void OnInitialized()
   {
@@ -74,6 +83,15 @@
     currView = ModalView.Login;
     IsModalOpen = true;
     Visible = false;
+  }
+
+  private void SubmitRecipeSearch()
+  {
+    var searchTerm = SearchTerm.Trim();
+    NavigationManager.NavigateTo(
+      string.IsNullOrEmpty(searchTerm)
+        ? "/recipes"
+        : $"/recipes?search={Uri.EscapeDataString(searchTerm)}");
   }
 
   private void CloseModal()

@@ -1,18 +1,58 @@
 @page "/recipes"
+@implements IDisposable
 @inject RecipeService RecipeService
+@inject PantryService PantryService
+@inject UserSessionState UserSessionState
 
 <div class="recipes-page">
   <h1>Recipe Collection</h1>
   @if (Recipes != null)
   {
-    <div class="recipe-list">
-      @foreach (var recipe in Recipes)
+    <div class="recipe-filter-controls">
+      @if (UserSessionState.IsLoggedIn)
       {
-        <div class="recipe-card">
-          <a href="/recipes/@recipe.Id">@recipe.Title</a>
-        </div>
+        <button type="button"
+                class="pantry-match-toggle"
+                aria-pressed="@pantryMatchesEnabled"
+                disabled="@isLoadingPantryMatches"
+                @onclick="TogglePantryMatchesAsync">
+          @(isLoadingPantryMatches
+            ? "Loading pantry..."
+            : pantryMatchesEnabled ? "Show all recipes" : "Match my pantry")
+        </button>
+      }
+      else
+      {
+        <span class="pantry-match-hint">Log in to match recipes with your pantry.</span>
       }
     </div>
+
+    @if (FilteredRecipes.Count == 0)
+    {
+      <p>@(pantryMatchesEnabled ? "No recipes match your pantry and search." : "No recipes found.")</p>
+    }
+    else
+    {
+      <div class="recipe-list">
+        @foreach (var recipe in FilteredRecipes)
+        {
+          <div class="recipe-card">
+            <a class="recipe-card-link" href="/recipes/@recipe.Id">
+              <img class="recipe-card-image"
+                   src="@GetRecipeImageUrl(recipe)"
+                   alt=""
+                   @onerror="() => HandleRecipeImageError(recipe.Id)" />
+              <span class="recipe-card-title">@recipe.Title</span>
+              <span class="recipe-card-author">@(recipe.User?.UserName ?? "Unknown user")</span>
+              @if (pantryMatchesEnabled)
+              {
+                <span class="recipe-card-match-count">@GetPantryMatchCount(recipe) pantry ingredient(s)</span>
+              }
+            </a>
+          </div>
+        }
+      </div>
+    }
   }
   else
   {
@@ -23,7 +63,127 @@
 
 @code
 {
+    private const string FallbackImageUrl = "https://cauldron-recipes.s3.us-east-2.amazonaws.com/360_F_1984253908_18glU0yV66HGWoiBwV4v7K5x5bEe4JXB.jpg";
     private List<Recipe> Recipes ;
+    private readonly HashSet<int> recipesWithFailedImages = new();
+    private HashSet<string> pantryIngredientNames = new(StringComparer.OrdinalIgnoreCase);
+    private int? pantryFilterUserId;
+    private bool pantryMatchesEnabled;
+    private bool isLoadingPantryMatches;
+
+    [SupplyParameterFromQuery(Name = "search")]
+    public string? SearchTerm { get; set; }
+
+    private List<Recipe> FilteredRecipes
+    {
+        get
+        {
+            var searchMatches = Recipes.Where(MatchesSearch);
+            if (!pantryMatchesEnabled)
+            {
+                return searchMatches.ToList();
+            }
+
+            return searchMatches
+                .Select(recipe => new { Recipe = recipe, MatchCount = GetPantryMatchCount(recipe) })
+                .Where(match => match.MatchCount > 0)
+                .OrderByDescending(match => match.MatchCount)
+                .ThenBy(match => match.Recipe.Title, StringComparer.OrdinalIgnoreCase)
+                .Select(match => match.Recipe)
+                .ToList();
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        UserSessionState.OnChange += HandleUserSessionChanged;
+    }
+
+    private bool MatchesSearch(Recipe recipe)
+    {
+        if (string.IsNullOrWhiteSpace(SearchTerm))
+        {
+            return true;
+        }
+
+        var searchTerm = SearchTerm.Trim();
+        return recipe.Title.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)
+            || recipe.Description.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)
+            || recipe.Instructions.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)
+            || (recipe.User?.UserName?.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ?? false)
+            || recipe.Ingredients.Any(ingredient =>
+                ingredient.Ingredient.Contains(searchTerm, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private string GetRecipeImageUrl(Recipe recipe) =>
+        string.IsNullOrWhiteSpace(recipe.ImageUrl) || recipesWithFailedImages.Contains(recipe.Id)
+            ? FallbackImageUrl
+            : recipe.ImageUrl;
+
+    private int GetPantryMatchCount(Recipe recipe) =>
+        recipe.Ingredients
+            .Select(ingredient => ingredient.Ingredient.Trim())
+            .Where(ingredient => IngredientMatcher.Matches(ingredient, pantryIngredientNames))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Count();
+
+    private async Task TogglePantryMatchesAsync()
+    {
+        if (pantryMatchesEnabled)
+        {
+            pantryMatchesEnabled = false;
+            return;
+        }
+
+        if (UserSessionState.CurrentUserId is not int userId)
+        {
+            return;
+        }
+
+        isLoadingPantryMatches = true;
+        try
+        {
+            var pantry = await PantryService.GetUserPantryAsync(userId);
+            if (UserSessionState.CurrentUserId != userId)
+            {
+                return;
+            }
+
+            pantryIngredientNames = pantry?.PantryIngredients
+                .Select(ingredient => ingredient.Ingredient.Trim())
+                .Where(ingredient => ingredient.Length > 0)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase)
+                ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            pantryFilterUserId = userId;
+            pantryMatchesEnabled = true;
+        }
+        finally
+        {
+            isLoadingPantryMatches = false;
+        }
+    }
+
+    private void HandleRecipeImageError(int recipeId)
+    {
+        recipesWithFailedImages.Add(recipeId);
+    }
+
+    private void HandleUserSessionChanged()
+    {
+        if (pantryFilterUserId != UserSessionState.CurrentUserId)
+        {
+            pantryMatchesEnabled = false;
+            pantryIngredientNames.Clear();
+            pantryFilterUserId = null;
+        }
+
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        UserSessionState.OnChange -= HandleUserSessionChanged;
+    }
 
     protected override async Task OnInitializedAsync()
     {

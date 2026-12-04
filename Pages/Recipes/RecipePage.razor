@@ -1,5 +1,8 @@
 @page "/recipes/{Id:int}"
+@implements IDisposable
 @inject RecipeService RecipeService
+@inject PantryService PantryService
+@inject UserSessionState UserSessionState
 
 <div class="recipe-detail-page">
   @if (Recipe == null)
@@ -9,6 +12,11 @@
 else
   {
     <h2>@Recipe.Title</h2>
+    <img class="recipe-detail-image"
+         src="@(useFallbackImage || string.IsNullOrWhiteSpace(Recipe.ImageUrl) ? FallbackImageUrl : Recipe.ImageUrl)"
+         alt="@Recipe.Title"
+         @onerror="HandleImageError" />
+
     <h4 class="recipe-detail-meta">Posted by <a href="/users/@Recipe.UserId">@(Recipe.User != null ? Recipe.User.DisplayName : "Some Person")</a></h4>
     <p class="recipe-description">@Recipe.Description</p>
 
@@ -18,7 +26,22 @@ else
     <ul>
       @foreach (RecipeIngredient ri in Recipe.Ingredients)
       {
-        <li>@ri.Quantity @ri.Ingredient</li>
+        var isPantryMatch = IngredientMatcher.Matches(ri.Ingredient, pantryIngredientNames);
+        var quantitySufficient = isPantryMatch ? GetPantryQuantityStatus(ri) : null;
+        var matchClass = !isPantryMatch
+          ? string.Empty
+          : quantitySufficient == false
+            ? "recipe-ingredient-insufficient"
+            : "recipe-ingredient-match";
+        <li class="@matchClass">
+          @ri.Quantity @ri.Ingredient
+          @if (isPantryMatch)
+          {
+            <span class="recipe-ingredient-match-badge @(quantitySufficient == false ? "recipe-ingredient-match-badge-insufficient" : null)">
+              @(quantitySufficient == false ? "Not enough" : "In your pantry")
+            </span>
+          }
+        </li>
       }
     </ul>
 
@@ -35,10 +58,70 @@ else
 @code {
   [Parameter] public int Id { get; set; }
 
+  private const string FallbackImageUrl = "https://cauldron-recipes.s3.us-east-2.amazonaws.com/360_F_1984253908_18glU0yV66HGWoiBwV4v7K5x5bEe4JXB.jpg";
   private Recipe? Recipe;
+  private bool useFallbackImage;
+  private HashSet<string> pantryIngredientNames = new(StringComparer.OrdinalIgnoreCase);
+  private List<PantryIngredient> pantryItems = new();
+
+  protected override void OnInitialized()
+  {
+    UserSessionState.OnChange += HandleUserSessionChanged;
+  }
+
+  private void HandleImageError()
+  {
+    useFallbackImage = true;
+  }
 
   protected override async Task OnInitializedAsync()
   {
     Recipe = await RecipeService.GetRecipeByIdAsync(Id);
+    await LoadPantryIngredientsAsync();
+  }
+
+  private async Task LoadPantryIngredientsAsync()
+  {
+    pantryIngredientNames.Clear();
+    pantryItems.Clear();
+    if (UserSessionState.CurrentUserId is not int userId)
+    {
+      return;
+    }
+
+    var pantry = await PantryService.GetUserPantryAsync(userId);
+    if (UserSessionState.CurrentUserId != userId)
+    {
+      return;
+    }
+
+    pantryItems = pantry?.PantryIngredients.ToList() ?? new List<PantryIngredient>();
+    pantryIngredientNames = pantryItems
+      .Select(ingredient => ingredient.Ingredient.Trim())
+      .Where(ingredient => ingredient.Length > 0)
+      .ToHashSet(StringComparer.OrdinalIgnoreCase);
+  }
+
+  private bool? GetPantryQuantityStatus(RecipeIngredient recipeIngredient)
+  {
+    var matchingQuantities = pantryItems
+      .Where(item => IngredientMatcher.Matches(recipeIngredient.Ingredient, item.Ingredient))
+      .Select(item => item.Quantity);
+
+    return IngredientQuantityComparer.HasEnough(recipeIngredient.Quantity, matchingQuantities);
+  }
+
+  private void HandleUserSessionChanged()
+  {
+    _ = InvokeAsync(async () =>
+    {
+      await LoadPantryIngredientsAsync();
+      StateHasChanged();
+    });
+  }
+
+  public void Dispose()
+  {
+    UserSessionState.OnChange -= HandleUserSessionChanged;
   }
 }
