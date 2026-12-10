@@ -1,0 +1,95 @@
+@page "/saved"
+@attribute [Authorize]
+@inject RecipeService RecipeService
+@inject UserSessionState UserSessionState
+
+<PageTitle>Saved Recipes - Cauldron</PageTitle>
+
+<div class="recipes-page saved-recipes-page">
+  <h1>Saved Recipes</h1>
+
+  @if (!isLoaded)
+  {
+    <p class="loading-msg">Loading saved recipes...</p>
+  }
+  else if (recipes.Count == 0)
+  {
+    <p class="saved-recipes-empty">You haven't saved any recipes yet.</p>
+    <a href="/recipes">Browse recipes</a>
+  }
+  else
+  {
+    <div class="recipe-list">
+      @foreach (var recipe in recipes)
+      {
+        <div @key="recipe.Id" class="recipe-card">
+          <a class="recipe-card-link" href="/recipes/@recipe.Id">
+            <img class="recipe-card-image"
+                 src="@GetRecipeImageUrl(recipe)"
+                 alt=""
+                 @onerror="() => HandleRecipeImageError(recipe.Id)" />
+            <span class="recipe-card-title">@recipe.Title</span>
+            <span class="recipe-card-author">@(recipe.User?.UserName ?? "Unknown user")</span>
+          </a>
+          <button type="button"
+                  class="recipe-save-button is-saved"
+                  aria-label="Remove @recipe.Title from saved recipes"
+                  title="Remove from saved recipes"
+                  aria-pressed="true"
+                  disabled="@removingRecipeIds.Contains(recipe.Id)"
+                  @onclick="() => RemoveSavedRecipeAsync(recipe.Id)">
+            <CauldronIcon />
+          </button>
+        </div>
+      }
+    </div>
+  }
+</div>
+
+@code {
+  private const string FallbackImageUrl = "https://cauldron-recipes.s3.us-east-2.amazonaws.com/360_F_1984253908_18glU0yV66HGWoiBwV4v7K5x5bEe4JXB.jpg";
+  private readonly List<Recipe> recipes = new();
+  private readonly HashSet<int> recipesWithFailedImages = new();
+  private readonly HashSet<int> removingRecipeIds = new();
+  private bool isLoaded;
+
+  protected override async Task OnInitializedAsync()
+  {
+    if (UserSessionState.CurrentUserId is int)
+    {
+      recipes.AddRange(await RecipeService.GetSavedRecipesAsync());
+    }
+
+    isLoaded = true;
+  }
+
+  private string GetRecipeImageUrl(Recipe recipe) =>
+    string.IsNullOrWhiteSpace(recipe.ImageUrl) || recipesWithFailedImages.Contains(recipe.Id)
+      ? FallbackImageUrl
+      : recipe.ImageUrl;
+
+  private void HandleRecipeImageError(int recipeId)
+  {
+    recipesWithFailedImages.Add(recipeId);
+  }
+
+  private async Task RemoveSavedRecipeAsync(int recipeId)
+  {
+    if (!removingRecipeIds.Add(recipeId))
+    {
+      return;
+    }
+
+    try
+    {
+      if (await RecipeService.UnsaveRecipeAsync(recipeId))
+      {
+        recipes.RemoveAll(recipe => recipe.Id == recipeId);
+      }
+    }
+    finally
+    {
+      removingRecipeIds.Remove(recipeId);
+    }
+  }
+}

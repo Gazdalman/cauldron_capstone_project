@@ -1,0 +1,232 @@
+@page "/profile"
+@attribute [Authorize]
+@inject UserService UserService
+@inject RecipeService RecipeService
+@inject UserSessionState UserSessionState
+
+<PageTitle>My Profile - Cauldron</PageTitle>
+
+<div class="profile-page">
+  <h1>My Profile</h1>
+
+  @if (!isLoaded)
+  {
+    <p class="loading-msg">Loading your profile...</p>
+  }
+  else if (profile is null)
+  {
+    <p class="profile-error" role="alert">@errorMessage</p>
+  }
+  else
+  {
+    @if (isEditing)
+    {
+      <EditForm Model="editModel" OnValidSubmit="SaveProfileAsync">
+        <DataAnnotationsValidator />
+        <div class="profile-form">
+          <div class="form-group">
+            <label for="profile-display-name">Display name</label>
+            <InputText id="profile-display-name"
+                       class="form-control"
+                       disabled="@isSaving"
+                       @bind-Value="editModel.DisplayName" />
+            <ValidationMessage For="@(() => editModel.DisplayName)" />
+          </div>
+          <div class="form-group">
+            <label for="profile-email">Email</label>
+            <InputText id="profile-email"
+                       class="form-control"
+                       type="email"
+                       disabled="@isSaving"
+                       @bind-Value="editModel.Email" />
+            <ValidationMessage For="@(() => editModel.Email)" />
+          </div>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(errorMessage))
+        {
+          <p class="profile-error" role="alert">@errorMessage</p>
+        }
+
+        <div class="profile-actions">
+          <button type="submit" class="forest-btn" disabled="@isSaving">
+            @(isSaving ? "Saving..." : "Save changes")
+          </button>
+          <button type="button" class="forest-btn profile-cancel-button" disabled="@isSaving" @onclick="CancelEdit">
+            Cancel
+          </button>
+        </div>
+      </EditForm>
+    }
+    else
+    {
+      @if (!string.IsNullOrWhiteSpace(successMessage))
+      {
+        <p class="profile-success" role="status">@successMessage</p>
+      }
+
+      <dl class="profile-details">
+        <dt>Display name</dt>
+        <dd>@profile.DisplayName</dd>
+        <dt>Email</dt>
+        <dd>@profile.Email</dd>
+        <dt>Username</dt>
+        <dd>@profile.UserName</dd>
+      </dl>
+
+      <button type="button" class="forest-btn" @onclick="BeginEdit">Edit profile</button>
+    }
+
+    <section class="profile-recipes">
+      <h2>Your Recipes</h2>
+
+      @if (!string.IsNullOrWhiteSpace(recipeErrorMessage))
+      {
+        <p class="profile-error" role="alert">@recipeErrorMessage</p>
+      }
+
+      @if (recipes.Count == 0)
+      {
+        <p>You haven't created any recipes yet. <a href="/recipes/new">Create a recipe</a>.</p>
+      }
+      else
+      {
+        <ul class="profile-recipe-list">
+          @foreach (var recipe in recipes)
+          {
+            <li @key="recipe.Id">
+              <a href="/recipes/@recipe.Id">@recipe.Title</a>
+              <div class="profile-recipe-actions">
+                <a class="profile-edit-recipe" href="/recipes/@recipe.Id/edit">Edit</a>
+                <button type="button"
+                        class="profile-delete-recipe"
+                        aria-label="Delete recipe @recipe.Title"
+                        disabled="@deletingRecipeIds.Contains(recipe.Id)"
+                        @onclick="() => DeleteRecipeAsync(recipe.Id)">
+                  @(deletingRecipeIds.Contains(recipe.Id) ? "Deleting..." : "Delete")
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+</div>
+
+@code {
+  private User? profile;
+  private UpdateUserDto editModel = new();
+  private readonly List<Recipe> recipes = new();
+  private readonly HashSet<int> deletingRecipeIds = new();
+  private int? userId;
+  private bool isLoaded;
+  private bool isEditing;
+  private bool isSaving;
+  private string? errorMessage;
+  private string? successMessage;
+  private string? recipeErrorMessage;
+
+  protected override async Task OnInitializedAsync()
+  {
+    userId = UserSessionState.CurrentUserId;
+    if (userId is null)
+    {
+      errorMessage = "Please log in to view your profile.";
+      isLoaded = true;
+      return;
+    }
+
+    profile = await UserService.GetUserByIdAsync(userId.Value);
+    if (profile is null)
+    {
+      errorMessage = "Could not find your profile.";
+    }
+    else
+    {
+      ResetEditModel();
+      recipes.AddRange(await RecipeService.GetCurrentUserRecipesAsync());
+    }
+
+    isLoaded = true;
+  }
+
+  private void BeginEdit()
+  {
+    errorMessage = null;
+    successMessage = null;
+    ResetEditModel();
+    isEditing = true;
+  }
+
+  private void CancelEdit()
+  {
+    errorMessage = null;
+    ResetEditModel();
+    isEditing = false;
+  }
+
+  private async Task SaveProfileAsync()
+  {
+    if (userId is not int id || profile is null || isSaving)
+    {
+      return;
+    }
+
+    isSaving = true;
+    errorMessage = null;
+    successMessage = null;
+    try
+    {
+      var result = await UserService.UpdateUserAsync(id, editModel);
+      if (!result.Succeeded)
+      {
+        errorMessage = string.Join(" ", result.Errors.Values);
+        return;
+      }
+
+      profile.DisplayName = editModel.DisplayName!.Trim();
+      profile.Email = editModel.Email!.Trim();
+      isEditing = false;
+      successMessage = "Your profile has been updated.";
+    }
+    finally
+    {
+      isSaving = false;
+    }
+  }
+
+  private void ResetEditModel()
+  {
+    editModel = new UpdateUserDto
+    {
+      DisplayName = profile?.DisplayName,
+      Email = profile?.Email
+    };
+  }
+
+  private async Task DeleteRecipeAsync(int recipeId)
+  {
+    if (!deletingRecipeIds.Add(recipeId))
+    {
+      return;
+    }
+
+    recipeErrorMessage = null;
+    try
+    {
+      if (await RecipeService.ReassignCurrentUserRecipeToPlaceholderAsync(recipeId))
+      {
+        recipes.RemoveAll(recipe => recipe.Id == recipeId);
+      }
+      else
+      {
+        recipeErrorMessage = "That recipe could not be found in your recipes.";
+      }
+    }
+    finally
+    {
+      deletingRecipeIds.Remove(recipeId);
+    }
+  }
+}
