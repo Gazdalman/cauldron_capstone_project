@@ -12,6 +12,7 @@ namespace Cauldron.Data
     public DbSet<Pantry> Pantries => Set<Pantry>();
     public DbSet<PantryIngredient> PantryIngredients => Set<PantryIngredient>();
     public DbSet<RecipeIngredient> RecipeIngredients => Set<RecipeIngredient>();
+    public DbSet<SavedRecipe> SavedRecipes => Set<SavedRecipe>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -38,6 +39,21 @@ namespace Cauldron.Data
         .HasOne(pi => pi.Pantry)
         .WithMany(p => p.PantryIngredients)
         .HasForeignKey(pi => pi.PantryId);
+
+      modelBuilder.Entity<SavedRecipe>()
+        .HasKey(saved => new { saved.UserId, saved.RecipeId });
+
+      modelBuilder.Entity<SavedRecipe>()
+        .HasOne(saved => saved.User)
+        .WithMany(u => u.SavedRecipes)
+        .HasForeignKey(saved => saved.UserId)
+        .OnDelete(DeleteBehavior.Cascade);
+
+      modelBuilder.Entity<SavedRecipe>()
+        .HasOne(saved => saved.Recipe)
+        .WithMany(recipe => recipe.SavedByUsers)
+        .HasForeignKey(saved => saved.RecipeId)
+        .OnDelete(DeleteBehavior.Cascade);
     }
   }
 }

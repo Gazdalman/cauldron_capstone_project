@@ -22,6 +22,7 @@ public class Recipe
   public int UserId { get; set; }
   public User? User { get; set; }
   public List<RecipeIngredient> Ingredients { get; set; } = new();
+  public List<SavedRecipe> SavedByUsers { get; set; } = new();
 
   public IEnumerable<string> GetParsedInstructions()
   {

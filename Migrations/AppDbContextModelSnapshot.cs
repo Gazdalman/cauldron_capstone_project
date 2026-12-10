@@ -129,6 +129,21 @@ namespace Cauldron.Migrations
                     b.ToTable("RecipeIngredients");
                 });
 
+            modelBuilder.Entity("Cauldron.Models.SavedRecipe", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RecipeId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId", "RecipeId");
+
+                    b.HasIndex("RecipeId");
+
+                    b.ToTable("SavedRecipes");
+                });
+
             modelBuilder.Entity("Cauldron.Models.User", b =>
                 {
                     b.Property<int>("Id")
@@ -232,6 +247,25 @@ namespace Cauldron.Migrations
                     b.Navigation("Recipe");
                 });
 
+            modelBuilder.Entity("Cauldron.Models.SavedRecipe", b =>
+                {
+                    b.HasOne("Cauldron.Models.Recipe", "Recipe")
+                        .WithMany("SavedByUsers")
+                        .HasForeignKey("RecipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Cauldron.Models.User", "User")
+                        .WithMany("SavedRecipes")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Recipe");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Cauldron.Models.Pantry", b =>
                 {
                     b.Navigation("PantryIngredients");
@@ -240,6 +274,8 @@ namespace Cauldron.Migrations
             modelBuilder.Entity("Cauldron.Models.Recipe", b =>
                 {
                     b.Navigation("Ingredients");
+
+                    b.Navigation("SavedByUsers");
                 });
 
             modelBuilder.Entity("Cauldron.Models.User", b =>
@@ -247,6 +283,8 @@ namespace Cauldron.Migrations
                     b.Navigation("Pantry");
 
                     b.Navigation("Recipes");
+
+                    b.Navigation("SavedRecipes");
                 });
 #pragma warning restore 612, 618
         }

@@ -57,9 +57,40 @@
 </div>
 
 @code {
+  [Parameter] public int? InitialRecipeId { get; set; }
+  [Parameter] public string? InitialInstructions { get; set; }
+
   private List<string> steps = new() { string.Empty };
+  private int? loadedInitialRecipeId;
+  private string? loadedInitialInstructions;
   private int? movedRowIndex;
   private int moveDirection;
+
+  protected override void OnParametersSet()
+  {
+    if (InitialRecipeId == loadedInitialRecipeId
+        && InitialInstructions == loadedInitialInstructions)
+    {
+      return;
+    }
+
+    loadedInitialRecipeId = InitialRecipeId;
+    loadedInitialInstructions = InitialInstructions;
+    if (InitialInstructions is null)
+    {
+      steps = new() { string.Empty };
+      return;
+    }
+
+    steps = InitialInstructions
+      .Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+      .ToList();
+
+    if (steps.Count == 0)
+    {
+      steps.Add(string.Empty);
+    }
+  }
 
   private void OnChange(int index, string? val)
   {

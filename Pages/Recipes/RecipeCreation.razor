@@ -1,6 +1,9 @@
 @page "/recipes/new"
+@page "/recipes/{Id:int}/edit"
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Forms
 @using Amazon.Runtime
+@using Cauldron.Pages.Recipes
 @attribute [Authorize]
 @inject RecipeService RecipeService
 @inject S3Service S3Service
@@ -8,9 +11,20 @@
 @inject NavigationManager NavigationManager
 
 <div class="recipe-creation-page">
-  <h2 class="recipe-creation-title">Create Recipe</h2>
+  @if (isLoadingExistingRecipe)
+  {
+    <p class="loading-msg">Loading recipe...</p>
+  }
+  else if (!string.IsNullOrWhiteSpace(loadError))
+  {
+    <p class="recipe-form-error" role="alert">@loadError</p>
+    <a href="/profile">Back to your profile</a>
+  }
+  else
+  {
+  <h2 class="recipe-creation-title">@(Id.HasValue ? "Edit Recipe" : "Create Recipe")</h2>
 
-  <EditForm Model="dto" class="recipe-creation-form">
+  <EditForm EditContext="editContext" OnSubmit="HandleValidSubmit" class="recipe-creation-form">
     <DataAnnotationsValidator />
 
     <div class="form-field">
@@ -70,24 +84,28 @@
 
     <section class="form-section" aria-labelledby="ingredients-heading">
       <h3 id="ingredients-heading" class="section-heading">Ingredients</h3>
-      <IngredientSection @ref="ingredientSection" />
+      <IngredientSection @ref="ingredientSection"
+                         InitialRecipeId="@Id"
+                         InitialIngredients="@initialIngredients" />
     </section>
 
     <section class="form-section" aria-labelledby="instructions-heading">
       <h3 id="instructions-heading" class="section-heading">Instructions</h3>
-      <InstructionSection @ref="instructionSection" />
+      <InstructionSection @ref="instructionSection"
+                          InitialRecipeId="@Id"
+                          InitialInstructions="@initialInstructions" />
     </section>
 
     <div class="form-actions">
-      <button type="button"
+      <button type="submit"
         id="check-ingredients-btn"
         class="btn-secondary"
-        disabled="@isUploading"
-        @onclick="HandleValidSubmit">
-        @(isUploading ? "Uploading image..." : "Create Recipe")
+        disabled="@(isUploading || isSaving)">
+        @(isUploading ? "Uploading image..." : isSaving ? "Saving recipe..." : Id.HasValue ? "Save Changes" : "Create Recipe")
       </button>
     </div>
   </EditForm>
+  }
 </div>
 
 @code {
@@ -105,18 +123,95 @@
   private string? sectionValidationError;
   private string? imageUploadError;
   private string? imagePreviewUrl;
+  private string? loadError;
   private bool isUploading;
+  private bool isSaving;
+  private bool isLoadingExistingRecipe;
   private RecipeCreationDto dto = new();
+  private EditContext editContext = default!;
   private IngredientSection? ingredientSection;
   private InstructionSection? instructionSection;
+  private List<IngredientDto>? initialIngredients;
+  private string? initialInstructions;
+  private int? loadedRecipeId;
+
+  [Parameter] public int? Id { get; set; }
+
+  protected override void OnInitialized()
+  {
+    editContext = new EditContext(dto);
+  }
+
+  protected override async Task OnParametersSetAsync()
+  {
+    if (Id == loadedRecipeId)
+    {
+      return;
+    }
+
+    loadedRecipeId = Id;
+    if (Id is not int recipeId)
+    {
+      dto = new RecipeCreationDto();
+      editContext = new EditContext(dto);
+      sectionValidationError = null;
+      imageUploadError = null;
+      imagePreviewUrl = null;
+      initialIngredients = null;
+      initialInstructions = null;
+      loadError = null;
+      return;
+    }
+
+    isLoadingExistingRecipe = true;
+    loadError = null;
+    sectionValidationError = null;
+    imageUploadError = null;
+    try
+    {
+      var recipe = await RecipeService.GetCurrentUserRecipeByIdAsync(recipeId);
+      if (Id != recipeId)
+      {
+        return;
+      }
+
+      if (recipe is null)
+      {
+        loadError = "Recipe not found or you don't have permission to edit it.";
+        return;
+      }
+
+      dto = new RecipeCreationDto
+      {
+        Title = recipe.Title,
+        Description = recipe.Description,
+        Instructions = recipe.Instructions,
+        ImageUrl = recipe.ImageUrl
+      };
+      editContext = new EditContext(dto);
+      imagePreviewUrl = string.IsNullOrWhiteSpace(recipe.ImageUrl) ? null : recipe.ImageUrl;
+      initialIngredients = recipe.Ingredients
+        .Select(ingredient => new IngredientDto
+        {
+          Quantity = ingredient.Quantity,
+          Ingredient = ingredient.Ingredient
+        })
+        .ToList();
+      initialInstructions = recipe.Instructions;
+    }
+    finally
+    {
+      isLoadingExistingRecipe = false;
+    }
+  }
 
   private async Task HandleImageSelected(InputFileChangeEventArgs e)
   {
     var file = e.File;
     var extension = Path.GetExtension(file.Name);
 
-    dto.ImageUrl = string.Empty;
-    imagePreviewUrl = null;
+    var previousImageUrl = dto.ImageUrl;
+    var previousPreviewUrl = imagePreviewUrl;
     imageUploadError = null;
 
     if (file.Size == 0)
@@ -156,11 +251,15 @@
     catch (IOException ex)
     {
       Logger.LogWarning(ex, "Unable to read the selected recipe image.");
+      dto.ImageUrl = previousImageUrl;
+      imagePreviewUrl = previousPreviewUrl;
       imageUploadError = "Could not read the selected image. Please choose it again.";
     }
     catch (AmazonServiceException ex)
     {
       Logger.LogError(ex, "Unable to upload the recipe image to S3.");
+      dto.ImageUrl = previousImageUrl;
+      imagePreviewUrl = previousPreviewUrl;
       imageUploadError = "The image could not be uploaded. Please try again.";
     }
     finally
@@ -169,36 +268,61 @@
     }
   }
 
-  private async Task HandleValidSubmit()
+  private async Task HandleValidSubmit(EditContext submittedEditContext)
   {
-    if (isUploading)
+    if (isUploading || isSaving)
     {
       return;
     }
 
     var isInvalid = ingredientSection?.HasIncompleteRows() ?? false;
+    var ingredients = ingredientSection?.GetIngredients() ?? new List<IngredientDto>();
+    var hasIngredients = ingredients.Count > 0;
     var hasSteps = instructionSection?.HasSteps() ?? false;
 
-    if (isInvalid || !hasSteps)
+    if (isInvalid || !hasIngredients || !hasSteps)
     {
-      sectionValidationError = (isInvalid && !hasSteps)
+      sectionValidationError = ((isInvalid || !hasIngredients) && !hasSteps)
         ? "Please add at least one ingredient and one instruction step or ensure ingredients have amount and ingredient listed."
-        : isInvalid
+        : isInvalid || !hasIngredients
           ? "Please add at least one ingredient or ensure ingredients have amount and ingredient listed."
           : "Please add at least one instruction step.";
       return;
     }
 
     sectionValidationError = null;
-    string instructions = instructionSection?.GetInstructions();
-    dto.Instructions = instructions;
-
-    int recipeId = await RecipeService.CreateRecipeAsync(dto);
-    var ingredients = ingredientSection?.GetIngredients();
-    foreach (IngredientDto ingredient in ingredients)
+    dto.Instructions = instructionSection?.GetInstructions() ?? string.Empty;
+    if (!submittedEditContext.Validate())
     {
-      await RecipeService.CreateIngredientAsync(ingredient, recipeId);
+      return;
     }
-    NavigationManager.NavigateTo($"/recipes/{recipeId}");
+
+    isSaving = true;
+    try
+    {
+      if (Id is int recipeId)
+      {
+        var updated = await RecipeService.UpdateCurrentUserRecipeAsync(recipeId, dto, ingredients);
+        if (!updated)
+        {
+          loadError = "Recipe not found or you don't have permission to edit it.";
+          return;
+        }
+
+        NavigationManager.NavigateTo($"/recipes/{recipeId}");
+        return;
+      }
+
+      int createdRecipeId = await RecipeService.CreateRecipeAsync(dto);
+      foreach (IngredientDto ingredient in ingredients)
+      {
+        await RecipeService.CreateIngredientAsync(ingredient, createdRecipeId);
+      }
+      NavigationManager.NavigateTo($"/recipes/{createdRecipeId}");
+    }
+    finally
+    {
+      isSaving = false;
+    }
   }
 }

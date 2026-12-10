@@ -3,7 +3,12 @@
 @inject UserSessionState UserSessionState
 @inject NavigationManager NavigationManager
 <nav>
-  <h3><a href="/">Cauldron</a></h3>
+  <h3>
+    <a class="brand-link" href="/">
+      <CauldronIcon />
+      <span>Cauldron</span>
+    </a>
+  </h3>
   <div class="profile-menu" @onclick:stopPropagation="true">
     <i @onclick="() => Visible = !Visible" class="fa-solid fa-bars"></i>
     @if (Visible)
@@ -12,7 +17,7 @@
         @if (UserSessionState.IsLoggedIn)
         {
           <span>Welcome, @UserSessionState.CurrentUserName!</span>
-          <button type="button" disabled>View Profile</button>
+          <button type="button" @onclick="OpenProfile">View Profile</button>
           <button @onclick="UserSessionState.LogoutAsync">Log Out</button>
         }
         else
@@ -28,12 +33,13 @@
     @if (UserSessionState.IsLoggedIn)
     {
       <NavLink href="/pantry" Match="NavLinkMatch.Prefix">Pantry</NavLink>
+      <NavLink href="/saved" Match="NavLinkMatch.Prefix">Saved</NavLink>
     }
     else
     {
       <a href="/pantry" @onclick="OpenLogin" @onclick:preventDefault="true">Pantry</a>
+      <a href="/saved" @onclick="OpenLogin" @onclick:preventDefault="true">Saved</a>
     }
-    <a role="link" aria-disabled="true">Saved</a>
   </div>
   <form class="nav-search" @onsubmit="SubmitRecipeSearch" @onsubmit:preventDefault="true">
     <input type="search"
@@ -82,6 +88,12 @@
   {
     currView = ModalView.Login;
     IsModalOpen = true;
+    Visible = false;
+  }
+
+  private void OpenProfile()
+  {
+    NavigationManager.NavigateTo("/profile");
     Visible = false;
   }
 

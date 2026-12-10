@@ -49,6 +49,20 @@
                 <span class="recipe-card-match-count">@GetPantryMatchCount(recipe) pantry ingredient(s)</span>
               }
             </a>
+            @if (UserSessionState.CurrentUserId is int currentUserId && recipe.UserId != currentUserId)
+            {
+              var isSaved = savedRecipeIds.Contains(recipe.Id);
+              var isSaving = savingRecipeIds.Contains(recipe.Id);
+              <button type="button"
+                      class="recipe-save-button @(isSaved ? "is-saved" : null)"
+                      disabled="@isSaving"
+                      aria-label="@(isSaving ? "Saving recipe" : isSaved ? "Remove from saved recipes" : "Save recipe")"
+                      title="@(isSaved ? "Remove from saved recipes" : "Save recipe")"
+                      aria-pressed="@isSaved"
+                      @onclick="() => ToggleSavedRecipeAsync(recipe.Id)">
+                <CauldronIcon />
+              </button>
+            }
           </div>
         }
       </div>
@@ -67,7 +81,10 @@
     private List<Recipe> Recipes ;
     private readonly HashSet<int> recipesWithFailedImages = new();
     private HashSet<string> pantryIngredientNames = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<int> savedRecipeIds = new();
+    private readonly HashSet<int> savingRecipeIds = new();
     private int? pantryFilterUserId;
+    private int? savedRecipesUserId;
     private bool pantryMatchesEnabled;
     private bool isLoadingPantryMatches;
 
@@ -163,6 +180,58 @@
         }
     }
 
+    private async Task ToggleSavedRecipeAsync(int recipeId)
+    {
+        if (UserSessionState.CurrentUserId is not int userId || !savingRecipeIds.Add(recipeId))
+        {
+            return;
+        }
+
+        try
+        {
+            var saved = savedRecipeIds.Contains(recipeId);
+            if (saved)
+            {
+                if (await RecipeService.UnsaveRecipeAsync(recipeId))
+                {
+                    savedRecipeIds.Remove(recipeId);
+                }
+            }
+            else if (await RecipeService.SaveRecipeAsync(recipeId))
+            {
+                savedRecipeIds.Add(recipeId);
+            }
+
+            if (UserSessionState.CurrentUserId != userId)
+            {
+                await LoadSavedRecipeIdsAsync();
+            }
+        }
+        finally
+        {
+            savingRecipeIds.Remove(recipeId);
+        }
+    }
+
+    private async Task LoadSavedRecipeIdsAsync()
+    {
+        savedRecipeIds.Clear();
+        savedRecipesUserId = null;
+        if (UserSessionState.CurrentUserId is not int userId)
+        {
+            return;
+        }
+
+        var recipeIds = await RecipeService.GetSavedRecipeIdsAsync();
+        if (UserSessionState.CurrentUserId != userId)
+        {
+            return;
+        }
+
+        savedRecipeIds.UnionWith(recipeIds);
+        savedRecipesUserId = userId;
+    }
+
     private void HandleRecipeImageError(int recipeId)
     {
         recipesWithFailedImages.Add(recipeId);
@@ -170,6 +239,15 @@
 
     private void HandleUserSessionChanged()
     {
+        if (savedRecipesUserId != UserSessionState.CurrentUserId)
+        {
+            _ = InvokeAsync(async () =>
+            {
+                await LoadSavedRecipeIdsAsync();
+                StateHasChanged();
+            });
+        }
+
         if (pantryFilterUserId != UserSessionState.CurrentUserId)
         {
             pantryMatchesEnabled = false;
@@ -187,7 +265,8 @@
 
     protected override async Task OnInitializedAsync()
     {
-    Recipes = await RecipeService.GetAllRecipesAsync();
-  }
+        Recipes = await RecipeService.GetAllRecipesAsync();
+        await LoadSavedRecipeIdsAsync();
+    }
 
 }

@@ -17,8 +17,19 @@ else
          alt="@Recipe.Title"
          @onerror="HandleImageError" />
 
-    <h4 class="recipe-detail-meta">Posted by <a href="/users/@Recipe.UserId">@(Recipe.User != null ? Recipe.User.DisplayName : "Some Person")</a></h4>
+    <h4 class="recipe-detail-meta">Posted by @(Recipe.User != null ? Recipe.User.DisplayName : "Some Person")</h4>
     <p class="recipe-description">@Recipe.Description</p>
+
+    @if (UserSessionState.CurrentUserId is int currentUserId && Recipe.UserId != currentUserId)
+    {
+      <button type="button"
+              class="btn btn-primary"
+              disabled="@isSavingRecipe"
+              aria-pressed="@isRecipeSaved"
+              @onclick="ToggleSavedRecipe">
+        @(isRecipeSaved ? "Unsave recipe" : "Save recipe")
+      </button>
+    }
 
     <hr />
 
@@ -61,6 +72,8 @@ else
   private const string FallbackImageUrl = "https://cauldron-recipes.s3.us-east-2.amazonaws.com/360_F_1984253908_18glU0yV66HGWoiBwV4v7K5x5bEe4JXB.jpg";
   private Recipe? Recipe;
   private bool useFallbackImage;
+  private bool isRecipeSaved;
+  private bool isSavingRecipe;
   private HashSet<string> pantryIngredientNames = new(StringComparer.OrdinalIgnoreCase);
   private List<PantryIngredient> pantryItems = new();
 
@@ -78,6 +91,52 @@ else
   {
     Recipe = await RecipeService.GetRecipeByIdAsync(Id);
     await LoadPantryIngredientsAsync();
+    await LoadSavedRecipeStateAsync();
+  }
+
+  private async Task LoadSavedRecipeStateAsync()
+  {
+    isRecipeSaved = false;
+    if (UserSessionState.CurrentUserId is not int userId)
+    {
+      return;
+    }
+
+    var isSaved = await RecipeService.IsRecipeSavedAsync(Id);
+    if (UserSessionState.CurrentUserId == userId)
+    {
+      isRecipeSaved = isSaved;
+    }
+  }
+
+  private async Task ToggleSavedRecipe()
+  {
+    if (isSavingRecipe || UserSessionState.CurrentUserId is not int userId)
+    {
+      return;
+    }
+
+    isSavingRecipe = true;
+    try
+    {
+      if (isRecipeSaved)
+      {
+        isRecipeSaved = !await RecipeService.UnsaveRecipeAsync(Id);
+      }
+      else
+      {
+        isRecipeSaved = await RecipeService.SaveRecipeAsync(Id);
+      }
+
+      if (UserSessionState.CurrentUserId != userId)
+      {
+        await LoadSavedRecipeStateAsync();
+      }
+    }
+    finally
+    {
+      isSavingRecipe = false;
+    }
   }
 
   private async Task LoadPantryIngredientsAsync()
@@ -116,6 +175,7 @@ else
     _ = InvokeAsync(async () =>
     {
       await LoadPantryIngredientsAsync();
+      await LoadSavedRecipeStateAsync();
       StateHasChanged();
     });
   }

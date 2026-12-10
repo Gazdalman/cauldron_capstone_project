@@ -2,6 +2,7 @@ using Cauldron.Data;
 using Cauldron.Models;
 using Cauldron.Models.DTOs;
 using Cauldron.Models.ResultPatterns;
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,9 +19,52 @@ public class UserService
     _passwordHasher = passwordHasher;
   }
 
-  public async Task<User> GetUserByIdAsync(int userId)
+  public async Task<User?> GetUserByIdAsync(int userId)
   {
     return await _context.Users.FindAsync(userId);
+  }
+
+  public async Task<ReturnResult> UpdateUserAsync(int userId, UpdateUserDto dto)
+  {
+    var result = new ReturnResult();
+    var user = await _context.Users.FindAsync(userId);
+    if (user is null)
+    {
+      result.AddError(nameof(dto.DisplayName), "Could not find your profile.");
+      return result;
+    }
+
+    var displayName = dto.DisplayName?.Trim();
+    var email = dto.Email?.Trim();
+    if (string.IsNullOrWhiteSpace(displayName))
+    {
+      result.AddError(nameof(dto.DisplayName), "Display name is required.");
+    }
+
+    if (string.IsNullOrWhiteSpace(email) || !new EmailAddressAttribute().IsValid(email))
+    {
+      result.AddError(nameof(dto.Email), "Please enter a valid email address.");
+    }
+
+    if (!result.Succeeded)
+    {
+      return result;
+    }
+
+    var normalizedEmail = email!.ToUpperInvariant();
+    if (await _context.Users.AnyAsync(otherUser =>
+      otherUser.Id != userId && otherUser.NormalizedEmail == normalizedEmail))
+    {
+      result.AddError(nameof(dto.Email), "An account with this email already exists.");
+      return result;
+    }
+
+    user.DisplayName = displayName!;
+    user.Email = email;
+    user.NormalizedEmail = normalizedEmail;
+    await _context.SaveChangesAsync();
+
+    return result;
   }
 
   public async Task<LogInResult?> LogInUserAsync(string credential, string password)

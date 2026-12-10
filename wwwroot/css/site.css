@@ -53,6 +53,21 @@ html, body {
     text-decoration: none;
 }
 
+.sidebar nav h3 .brand-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+}
+
+.brand-link .recipe-save-icon {
+    width: 1.8rem;
+    height: 1.8rem;
+}
+
+.brand-link .recipe-save-icon-body {
+    fill: #d9b36b;
+}
+
 .sidebar nav h3 a:hover,
 .sidebar nav a:hover,
 .sidebar nav a.active {
@@ -280,6 +295,7 @@ a {
 
 .dashboard,
 .recipes-page,
+.profile-page,
 .recipe-detail-page,
 .counter-page {
     max-width: 760px;
@@ -291,6 +307,7 @@ a {
 }
 
 .dashboard-card,
+.profile-page,
 .recipes-page,
 .recipe-detail-page,
 .counter-page {
@@ -305,6 +322,7 @@ a {
 }
 
 .dashboard-card h1,
+.profile-page h1,
 .recipes-page h1,
 .recipe-detail-page h1,
 .counter-page h1 {
@@ -362,10 +380,126 @@ a {
 }
 
 .recipes-page,
+.profile-page,
 .recipe-detail-page,
 .counter-page {
     margin-top: 0;
     padding: 2rem;
+}
+
+.profile-details {
+    display: grid;
+    grid-template-columns: minmax(8rem, auto) 1fr;
+    gap: 0.75rem 1rem;
+    margin: 1.5rem 0;
+}
+
+.profile-details dt {
+    color: #675843;
+    font-weight: 700;
+}
+
+.profile-details dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.profile-form {
+    display: grid;
+    gap: 1rem;
+    margin: 1.5rem 0;
+}
+
+.profile-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.profile-cancel-button {
+    background: #f4f1ea;
+    border-color: #c7b9a5;
+    color: #4a382b;
+}
+
+.profile-error {
+    color: #9c2929;
+}
+
+.profile-success {
+    color: #2f5d3a;
+}
+
+.recipe-form-error {
+    color: #9c2929;
+}
+
+.profile-recipes {
+    margin-top: 2rem;
+}
+
+.profile-recipes h2 {
+    margin-bottom: 0.75rem;
+    color: #231912;
+}
+
+.profile-recipe-list {
+    display: grid;
+    gap: 0.65rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.profile-recipe-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem 1rem;
+    background: #f4f1ea;
+    border: 1px solid #e4dccf;
+    border-radius: 8px;
+}
+
+.profile-recipe-list li a {
+    overflow-wrap: anywhere;
+    color: #23492d;
+    font-weight: 700;
+}
+
+.profile-recipe-actions {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.profile-recipe-list li .profile-edit-recipe {
+    padding: 0.4rem 0.7rem;
+    color: #23492d;
+    background: #e7f0e9;
+    border: 1px solid #b5cfb9;
+    border-radius: 6px;
+    text-decoration: none;
+}
+
+.profile-delete-recipe {
+    padding: 0.4rem 0.7rem;
+    color: #7d2929;
+    background: #fff3f0;
+    border: 1px solid #d6a6a0;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.profile-delete-recipe:hover:not(:disabled) {
+    background: #f8dfda;
+}
+
+.profile-delete-recipe:disabled {
+    cursor: wait;
+    opacity: 0.75;
 }
 
 .recipe-filter-controls {
@@ -411,6 +545,7 @@ a {
 }
 
 .recipe-card {
+    position: relative;
     overflow: hidden;
     background: #f4f1ea;
     border: 1px solid #e4dccf;
@@ -447,6 +582,58 @@ a {
 
 .recipe-card-match-count {
     padding: 0 1.2rem 1.1rem;
+}
+
+.recipe-save-button {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    z-index: 1;
+    display: grid;
+    width: 2.6rem;
+    height: 2.6rem;
+    padding: 0;
+    place-items: center;
+    color: #675843;
+    background: rgba(253, 251, 247, 0.95);
+    border: 1px solid #e4dccf;
+    border-radius: 50%;
+    font-size: 1.2rem;
+    cursor: pointer;
+    box-shadow: 0 1px 4px rgba(35, 25, 18, 0.2);
+}
+
+.recipe-save-button:hover:not(:disabled) {
+    color: #23492d;
+    background: #fff;
+}
+
+.recipe-save-button.is-saved {
+    color: #9a6a2f;
+}
+
+.recipe-save-icon {
+    display: block;
+    width: 1.45rem;
+    height: 1.45rem;
+    overflow: visible;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.recipe-save-icon-body {
+    fill: transparent;
+}
+
+.recipe-save-button.is-saved .recipe-save-icon-body {
+    fill: currentColor;
+}
+
+.recipe-save-button:disabled {
+    cursor: wait;
+    opacity: 0.75;
 }
 
 .recipe-card-link:hover .recipe-card-title {
@@ -490,11 +677,6 @@ a {
     border: 1px solid #d6cbb9;
     border-radius: 10px;
     object-fit: cover;
-}
-
-.recipe-detail-meta a {
-    color: #2f5d3a;
-    font-weight: 700;
 }
 
 .recipe-description {
@@ -704,6 +886,7 @@ a {
     }
 
     .dashboard-card,
+    .profile-page,
     .recipes-page,
     .recipe-detail-page,
     .counter-page {

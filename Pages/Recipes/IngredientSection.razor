@@ -76,7 +76,12 @@
   </button>
 </div>
 @code {
+  [Parameter] public int? InitialRecipeId { get; set; }
+  [Parameter] public IReadOnlyCollection<IngredientDto>? InitialIngredients { get; set; }
+
   private List<IngredientRow> ingredients = new() { new() };
+  private int? loadedInitialRecipeId;
+  private IReadOnlyCollection<IngredientDto>? loadedInitialIngredients;
   public sealed record IngredientSubmission(string Quantity, string Name);
   private int? movedRowIndex;
   private int moveDirection;
@@ -86,6 +91,46 @@
     "g", "kg", "oz", "fl oz","lb", "ml", "l",
     "tsp", "tbsp", "cup", "whole", "clove", "slice", "can", "pinch", "head", "leaf"
   };
+
+  protected override void OnParametersSet()
+  {
+    if (InitialRecipeId == loadedInitialRecipeId
+        && ReferenceEquals(InitialIngredients, loadedInitialIngredients))
+    {
+      return;
+    }
+
+    loadedInitialRecipeId = InitialRecipeId;
+    loadedInitialIngredients = InitialIngredients;
+    if (InitialIngredients is null)
+    {
+      ingredients = new() { new() };
+      return;
+    }
+
+    ingredients = InitialIngredients.Select(ingredient =>
+    {
+      var quantity = ingredient.Quantity.Trim();
+      var unit = units
+        .Where(candidate => quantity.EndsWith($" {candidate}", StringComparison.OrdinalIgnoreCase))
+        .OrderByDescending(candidate => candidate.Length)
+        .FirstOrDefault();
+
+      return new IngredientRow
+      {
+        Amount = unit is null
+          ? quantity
+          : quantity[..(quantity.Length - unit.Length - 1)].TrimEnd(),
+        Unit = unit ?? string.Empty,
+        Ingredient = ingredient.Ingredient
+      };
+    }).ToList();
+
+    if (ingredients.Count == 0)
+    {
+      ingredients.Add(new());
+    }
+  }
 
   private class IngredientRow
   {
