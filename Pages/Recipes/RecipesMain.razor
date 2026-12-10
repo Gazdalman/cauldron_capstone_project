@@ -43,7 +43,7 @@
                    alt=""
                    @onerror="() => HandleRecipeImageError(recipe.Id)" />
               <span class="recipe-card-title">@recipe.Title</span>
-              <span class="recipe-card-author">@(recipe.User?.UserName ?? "Unknown user")</span>
+              <span class="recipe-card-author">@(recipe.User?.DisplayName ?? "Unknown user")</span>
               @if (pantryMatchesEnabled)
               {
                 <span class="recipe-card-match-count">@GetPantryMatchCount(recipe) pantry ingredient(s)</span>

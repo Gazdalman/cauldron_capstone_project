@@ -212,7 +212,7 @@
     recipeErrorMessage = null;
     try
     {
-      if (await RecipeService.DeleteCurrentUserRecipeAsync(recipeId))
+      if (await RecipeService.ReassignCurrentUserRecipeToPlaceholderAsync(recipeId))
       {
         recipes.RemoveAll(recipe => recipe.Id == recipeId);
       }
